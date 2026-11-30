@@ -17,12 +17,46 @@ pub struct Identity {
     pub did: Did,
 }
 
+/// Create `path` readable and writable by its owner only (mode 0600 on unix) and write `bytes`;
+/// refuses to replace an existing file
+fn write_owner_only(path: &Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    Ok(())
+}
+
+/// A key file written before keys were created owner-only (or loosened since) is narrowed to
+/// mode 0600 before it is read (unix; other platforms keep their own access control)
+fn restrict_to_owner(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(path)?.permissions().mode();
+        if mode & 0o077 != 0 {
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode & 0o700))?;
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
 impl Identity {
     pub fn load_or_create(data_dir: &Path) -> Result<Self> {
         let key_path = data_dir.join("identity.key");
 
         let mut seed = Zeroizing::new([0u8; 32]);
         if key_path.exists() {
+            restrict_to_owner(&key_path)?;
             let bytes = Zeroizing::new(std::fs::read(&key_path)?);
             let Some(head) = bytes.get(..32) else {
                 anyhow::bail!(
@@ -36,7 +70,7 @@ impl Identity {
             alice_crypto::random::fill(seed.as_mut())
                 .map_err(|e| anyhow::anyhow!("OS random source: {e:?}"))?;
             std::fs::create_dir_all(data_dir)?;
-            std::fs::write(&key_path, seed.as_ref())?;
+            write_owner_only(&key_path, seed.as_ref())?;
         }
 
         let keys = KeyPair::from_seed(*seed);

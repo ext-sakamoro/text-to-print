@@ -72,3 +72,33 @@ fn a_short_key_file_is_an_error_not_a_panic() {
     std::fs::write(dir.path().join("identity.key"), [1u8; 31]).unwrap();
     assert!(Identity::load_or_create(dir.path()).is_err());
 }
+
+/// The key file holds the identity's secret: a new one is created readable by its owner only, and
+/// one left readable by others (as earlier versions wrote it) is narrowed when it is loaded
+#[cfg(unix)]
+mod file_mode {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn mode(path: &std::path::Path) -> u32 {
+        std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+    }
+
+    #[test]
+    fn a_new_key_file_is_owner_only() {
+        let dir = tempfile::tempdir().unwrap();
+        Identity::load_or_create(dir.path()).unwrap();
+        assert_eq!(mode(&dir.path().join("identity.key")), 0o600);
+    }
+
+    #[test]
+    fn a_key_file_readable_by_others_is_narrowed_on_load() {
+        let (dir, before) = load(&[0x24u8; 32][..]);
+        let path = dir.path().join("identity.key");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let after = Identity::load_or_create(dir.path()).unwrap();
+        assert_eq!(mode(&path), 0o600);
+        // narrowing the mode does not touch the key
+        assert_eq!(after.did.id, before.did.id);
+    }
+}

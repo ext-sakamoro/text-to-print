@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Security — 端末の識別子の鍵 file を持ち主だけが読める形にする (2026-11-30)
+
+- `identity.key` (端末の識別子の秘密の種) を unix では mode 0600 で新しく作る (以前は既定の権限で、umask 022 なら他の利用者が読めた) 既にある file は読む前に 0600 に狭める (鍵の bytes は変えない、DID は同じ)
+
 ### Security — Ed25519 を alice-sign に寄せ、RUSTSEC-2026-0620 の curve25519-dalek 4 を外す (2026-11-30)
 
 - ライセンスの発行 (`text_to_print_core::license::LicenseIssuer`、`crates/worker` の発行)、端末の識別子 (`text_to_print_network::identity::Identity`)、Gallery の署名を ed25519-dalek 2 の直接の利用から alice-sign 0.2 (ed25519-dalek 3 / curve25519-dalek 5.1) に移した 3 つの lock (本体・crates/worker・fuzz) の curve25519-dalek は 5.1.0 の 1 版だけになる
