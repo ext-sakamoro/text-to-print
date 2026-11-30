@@ -8,15 +8,15 @@
 
 use super::*;
 use crate::gallery_handler::{delete_buckets, publish_buckets, LIST_SQL};
-use ed25519_dalek::SigningKey;
+use alice_sign::KeyPair;
 
 const ID: &str = "018f4e8c-0000-7000-8000-000000000001";
 /// 2026-10-25T00:00:00Z
 const NOW_MS: u64 = 1_792_886_400_000;
 
 fn signed(created_at: &str) -> (String, String) {
-    let key = SigningKey::from_bytes(&[5u8; 32]);
-    let did = format!("did:key:{}", hex::encode(key.verifying_key().as_bytes()));
+    let key = [5u8; 32];
+    let did = format!("did:key:{}", hex::encode(KeyPair::from_seed(key).public().0));
     let unsigned = GalleryPublishFields {
         id: ID,
         author_did: &did,
@@ -26,7 +26,7 @@ fn signed(created_at: &str) -> (String, String) {
         signature: "",
     };
     let message = gallery_publish_message(&unsigned).unwrap();
-    let sig = hex::encode(text_to_print_gallery_sign::sign(key.to_bytes(), &message));
+    let sig = hex::encode(text_to_print_gallery_sign::sign(key, &message));
     (did, sig)
 }
 

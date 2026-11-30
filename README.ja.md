@@ -123,7 +123,7 @@ period 経過で Free tier に自動 rollback Backend は Cloudflare Workers 無
 | Local DB | rusqlite (project history / license state / tier / model choice / nickname / gallery_auto_share) |
 | Payment | Stripe subscription (Test mode scaffold 完成、Phase S3 で Live 切替) |
 | Backend | Cloudflare Workers wasm32 (`crates/worker`、share endpoint + Stripe webhook + license 発行 + preset library `/api/presets` KV-backed + gallery `/api/gallery/{list,publish,:id}` D1-backed) |
-| License | Ed25519 (`ed25519-dalek`、`text_to_print_core::license` client-side offline verify) |
+| License | Ed25519 (`alice-sign`、`text_to_print_core::license` client-side offline verify) |
 | Email | Resend API (license 配信、backend 未設定時は log-only fallback) |
 | Auto-update | GitHub Releases + `self-update` (crates/app/src/updater.rs) |
 

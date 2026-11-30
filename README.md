@@ -129,7 +129,7 @@ email delivery via Resend All Rust
 | Local DB | rusqlite (project history / license state / tier / model choice / nickname / gallery_auto_share) |
 | Payment | Stripe subscription (Test mode scaffold complete; Live cutover in Phase S3) |
 | Backend | Cloudflare Workers wasm32 (`crates/worker`, share endpoint + Stripe webhook + license issuance + preset library `/api/presets` KV-backed + gallery `/api/gallery/{list,publish,:id}` D1-backed) |
-| License | Ed25519 (`ed25519-dalek`, `text_to_print_core::license` client-side offline verify) |
+| License | Ed25519 (`alice-sign`, `text_to_print_core::license` client-side offline verify) |
 | Email | Resend API (license delivery; log-only fallback if backend unset) |
 | Auto-update | GitHub Releases + `self-update` (crates/app/src/updater.rs) |
 

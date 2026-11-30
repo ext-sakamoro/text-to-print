@@ -32,7 +32,9 @@ text-to-print-gallery-sign = { path = "../gallery-sign" }
 # `text_to_print_core::license` so that keys signed here verify with the
 # existing `LicenseVerifier` on the desktop app (design B independent
 # implementation, no core crate wasm32 gymnastics)
-ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+alice-sign = { git = "https://github.com/ext-sakamoro/ALICE-Sign", branch = "main", version = "0.2" }
+# the signing seed is wiped when the issuer is dropped
+zeroize = "1"
 # Timestamps for LicensePayload / DB rows (RFC 3339 serde); the clock is the
 # Workers runtime's `Date.now()` (see `clock::now`), the system clock in host tests
 alice-ephemeris = { git = "https://github.com/ext-sakamoro/ALICE-Ephemeris", branch = "main", version = "0.1", features = ["std", "serde"] }
@@ -43,7 +45,7 @@ uuid = { version = "1", features = ["v4", "js", "serde"] }
 hmac = "0.12"
 # License key base64 encoding (mirrors LicenseKey::to_base64 in core)
 base64 = "0.22"
-# getrandom js feature needed by uuid v4 + ed25519-dalek verifying flows
+# getrandom js feature needed by uuid v4
 getrandom = { version = "0.2", features = ["js"] }
 # Constant-time comparison for Stripe signature check
 subtle = { version = "2", default-features = false }

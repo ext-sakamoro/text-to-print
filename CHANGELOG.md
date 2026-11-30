@@ -5,6 +5,15 @@
 
 ## [Unreleased]
 
+### Security — Ed25519 を alice-sign に寄せ、RUSTSEC-2026-0620 の curve25519-dalek 4 を外す (2026-11-30)
+
+- ライセンスの発行 (`text_to_print_core::license::LicenseIssuer`、`crates/worker` の発行)、端末の識別子 (`text_to_print_network::identity::Identity`)、Gallery の署名を ed25519-dalek 2 の直接の利用から alice-sign 0.2 (ed25519-dalek 3 / curve25519-dalek 5.1) に移した 3 つの lock (本体・crates/worker・fuzz) の curve25519-dalek は 5.1.0 の 1 版だけになる
+- 鍵の種は OS の乱数源から alice-crypto (`random::fill`) で取り、保持と受け渡しは drop で消える形 (`Zeroizing`) にした rand は依存から外れた
+- 署名と公開鍵の bytes は変わらない: 以前の実装で発行したライセンスと `identity.key` の DID・署名をそのまま記録し、新しい実装で検証と再現ができることを試験 (`license_backcompat` / `identity_signing`、RFC 8032 TEST 1 も) で確かめる
+- **Behavior change:** `LicenseIssuer::generate` は `Result` を返し (乱数源が読めない時は error)、`secret_bytes` は `Zeroizing<[u8; 32]>` を返す `Identity::verifying_key` は外した (公開鍵は `Identity::did.public_key` にある)、`Identity::signing_key` は `signing_seed` に、`GalleryClient::publish` / `delete` は鍵の代わりに種 (`&[u8; 32]`) を取る 32 byte に満たない `identity.key` は panic でなく error になる
+- `LicenseVerifier::new` の公開鍵が曲線上の点かの検査だけは ed25519-dalek 3 を直接使う (alice-sign に公開鍵の検査が無いため、alice-sign と同じ版なので curve25519-dalek は 1 版のまま)
+- alice-crypto は sha256 と OS の乱数源だけを使うので `default-features = false, features = ["std-base", "sha256"]` に絞った
+
 ### Security — upload backend の chrono の保留を確かめ直す (2026-11-28)
 
 - crates/worker の RUSTSEC-2026-0543 (chrono が保守終了) は直す版がまだ無い: Cloudflare の SDK crate `worker` の最新は今も 0.9.0 で、chrono ^0.4.41 を外せない依存として要求する 経路 (chrono 0.4.45 ← worker 0.8.5 ← crates/worker) とこの crate 自身が chrono を使わないことを確かめ直し、期限を 2026-12-02 → 2026-12-18 にした 出口は chrono を外した `worker` の版 (0.9.0 より新しい版)

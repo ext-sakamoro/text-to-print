@@ -1,7 +1,10 @@
 use alice_ephemeris::time::Timestamp;
+use alice_sign::signature::{KeyPair, PUBLIC_KEY_LENGTH, SIGNATURE_LENGTH};
 use anyhow::{Context, Result, bail};
-use ed25519_dalek::{PUBLIC_KEY_LENGTH, SIGNATURE_LENGTH, Signer, SigningKey, VerifyingKey};
+// only for the curve-point check of a verifier key (alice-sign has no public-key validation yet)
+use ed25519_dalek::VerifyingKey;
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
 
 use crate::tier::Tier;
 
@@ -33,33 +36,39 @@ struct LicenseKeyWire<'a> {
 
 /// ライセンス発行者（サーバー側 / CLI で使用）
 pub struct LicenseIssuer {
-    signing_key: SigningKey,
+    /// RFC 8032 secret seed, wiped when the issuer is dropped
+    seed: Zeroizing<[u8; 32]>,
+    keys: KeyPair,
 }
 
 impl LicenseIssuer {
-    /// 新しい鍵ペアを生成
-    pub fn generate() -> Self {
-        let mut rng = rand::thread_rng();
-        Self {
-            signing_key: SigningKey::generate(&mut rng),
-        }
+    /// 新しい鍵ペアを生成 (seed は OS の CSPRNG から alice-crypto 経由で取る)
+    ///
+    /// # Errors
+    /// OS の乱数源が読めない時
+    pub fn generate() -> Result<Self> {
+        let mut seed = Zeroizing::new([0u8; 32]);
+        alice_crypto::random::fill(seed.as_mut())
+            .map_err(|e| anyhow::anyhow!("OS random source: {e:?}"))?;
+        Ok(Self::from_bytes(&seed))
     }
 
     /// 秘密鍵バイトから復元
     pub fn from_bytes(bytes: &[u8; 32]) -> Self {
         Self {
-            signing_key: SigningKey::from_bytes(bytes),
+            seed: Zeroizing::new(*bytes),
+            keys: KeyPair::from_seed(*bytes),
         }
     }
 
-    /// 秘密鍵バイト
-    pub fn secret_bytes(&self) -> [u8; 32] {
-        self.signing_key.to_bytes()
+    /// 秘密鍵バイト (受け取った側が drop した時に消える)
+    pub fn secret_bytes(&self) -> Zeroizing<[u8; 32]> {
+        Zeroizing::new(*self.seed)
     }
 
     /// 公開鍵バイト（バイナリに埋め込み用）
     pub fn public_key_bytes(&self) -> [u8; PUBLIC_KEY_LENGTH] {
-        self.signing_key.verifying_key().to_bytes()
+        self.keys.public().0
     }
 
     /// ライセンスキーを発行
@@ -80,11 +89,11 @@ impl LicenseIssuer {
         };
 
         let payload_bytes = serde_json::to_vec(&payload)?;
-        let signature = self.signing_key.sign(&payload_bytes);
+        let signature = self.keys.sign(&payload_bytes);
 
         Ok(LicenseKey {
             payload,
-            signature: signature.to_bytes().to_vec(),
+            signature: signature.0.to_vec(),
             signed_payload: payload_bytes,
         })
     }
@@ -191,7 +200,7 @@ mod tests {
 
     #[test]
     fn issue_and_verify_roundtrip() {
-        let issuer = LicenseIssuer::generate();
+        let issuer = LicenseIssuer::generate().unwrap();
         let key = issuer.issue(Tier::Pro, "user-42", 30).unwrap();
 
         let verifier = LicenseVerifier::new(&issuer.public_key_bytes()).unwrap();
@@ -203,7 +212,7 @@ mod tests {
 
     #[test]
     fn base64_roundtrip() {
-        let issuer = LicenseIssuer::generate();
+        let issuer = LicenseIssuer::generate().unwrap();
         let key = issuer.issue(Tier::General, "user-1", 365).unwrap();
 
         let encoded = key.to_base64().unwrap();
@@ -216,17 +225,17 @@ mod tests {
 
     #[test]
     fn wrong_public_key_rejects() {
-        let issuer = LicenseIssuer::generate();
+        let issuer = LicenseIssuer::generate().unwrap();
         let key = issuer.issue(Tier::Pro, "user", 30).unwrap();
 
-        let other_issuer = LicenseIssuer::generate();
+        let other_issuer = LicenseIssuer::generate().unwrap();
         let verifier = LicenseVerifier::new(&other_issuer.public_key_bytes()).unwrap();
         assert!(verifier.verify(&key).is_err());
     }
 
     #[test]
     fn tampered_payload_rejects() {
-        let issuer = LicenseIssuer::generate();
+        let issuer = LicenseIssuer::generate().unwrap();
         let verifier = LicenseVerifier::new(&issuer.public_key_bytes()).unwrap();
         // a field changed in memory is not what was signed: the signed tier is returned
         let mut key = issuer.issue(Tier::Free, "user", 30).unwrap();
@@ -258,7 +267,7 @@ mod tests {
 
     #[test]
     fn expired_license_rejects() {
-        let issuer = LicenseIssuer::generate();
+        let issuer = LicenseIssuer::generate().unwrap();
         let key = issuer.issue(Tier::Pro, "user", -1).unwrap();
 
         let verifier = LicenseVerifier::new(&issuer.public_key_bytes()).unwrap();
@@ -277,7 +286,7 @@ mod tests {
             signature: vec![0u8; 10],
             signed_payload: Vec::new(),
         };
-        let issuer = LicenseIssuer::generate();
+        let issuer = LicenseIssuer::generate().unwrap();
         let verifier = LicenseVerifier::new(&issuer.public_key_bytes()).unwrap();
         assert!(verifier.verify(&key).is_err());
     }
@@ -289,7 +298,7 @@ mod tests {
 
     #[test]
     fn all_tiers_can_be_issued() {
-        let issuer = LicenseIssuer::generate();
+        let issuer = LicenseIssuer::generate().unwrap();
         let verifier = LicenseVerifier::new(&issuer.public_key_bytes()).unwrap();
 
         for tier in [Tier::Free, Tier::General, Tier::Pro, Tier::Enterprise] {
@@ -301,8 +310,8 @@ mod tests {
 
     #[test]
     fn issuer_from_bytes_roundtrip() {
-        let issuer = LicenseIssuer::generate();
-        let secret = issuer.signing_key.to_bytes();
+        let issuer = LicenseIssuer::generate().unwrap();
+        let secret = issuer.secret_bytes();
         let restored = LicenseIssuer::from_bytes(&secret);
         assert_eq!(issuer.public_key_bytes(), restored.public_key_bytes());
     }

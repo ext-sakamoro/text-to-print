@@ -11,5 +11,5 @@ publish.workspace = true
 # commits in Cargo.lock), written out because crates/worker can not inherit workspace
 # dependencies
 [dependencies]
-alice-sign = { git = "https://github.com/ext-sakamoro/ALICE-Sign", branch = "main", version = "0.1" }
+alice-sign = { git = "https://github.com/ext-sakamoro/ALICE-Sign", branch = "main", version = "0.2" }
 alice-serial = { git = "https://github.com/ext-sakamoro/ALICE-Serial", branch = "main", version = "0.2" }

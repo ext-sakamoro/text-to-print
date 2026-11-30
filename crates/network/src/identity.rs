@@ -1,7 +1,8 @@
+use alice_sign::KeyPair;
 use anyhow::Result;
-use ed25519_dalek::{SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use zeroize::Zeroizing;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Did {
@@ -10,7 +11,9 @@ pub struct Did {
 }
 
 pub struct Identity {
-    signing_key: SigningKey,
+    /// RFC 8032 secret seed (the bytes of `identity.key`), wiped when the identity is dropped
+    seed: Zeroizing<[u8; 32]>,
+    keys: KeyPair,
     pub did: Did,
 }
 
@@ -18,50 +21,55 @@ impl Identity {
     pub fn load_or_create(data_dir: &Path) -> Result<Self> {
         let key_path = data_dir.join("identity.key");
 
-        let signing_key = if key_path.exists() {
-            let bytes = std::fs::read(&key_path)?;
-            let key_bytes: [u8; 32] = bytes[..32].try_into()?;
-            SigningKey::from_bytes(&key_bytes)
+        let mut seed = Zeroizing::new([0u8; 32]);
+        if key_path.exists() {
+            let bytes = Zeroizing::new(std::fs::read(&key_path)?);
+            let Some(head) = bytes.get(..32) else {
+                anyhow::bail!(
+                    "identity key file is {} bytes, expected at least 32",
+                    bytes.len()
+                );
+            };
+            seed.copy_from_slice(head);
         } else {
-            let mut rng = rand::thread_rng();
-            let key = SigningKey::generate(&mut rng);
+            // the OS CSPRNG through alice-crypto
+            alice_crypto::random::fill(seed.as_mut())
+                .map_err(|e| anyhow::anyhow!("OS random source: {e:?}"))?;
             std::fs::create_dir_all(data_dir)?;
-            std::fs::write(&key_path, key.to_bytes())?;
-            key
-        };
+            std::fs::write(&key_path, seed.as_ref())?;
+        }
 
-        let verifying_key = signing_key.verifying_key();
+        let keys = KeyPair::from_seed(*seed);
+        let public = keys.public();
         let did = Did {
-            id: format!("did:key:{}", hex::encode(verifying_key.as_bytes())),
-            public_key: verifying_key.as_bytes().to_vec(),
+            id: format!("did:key:{}", hex::encode(public.0)),
+            public_key: public.0.to_vec(),
         };
 
-        Ok(Self { signing_key, did })
+        Ok(Self { seed, keys, did })
     }
 
     pub fn sign(&self, data: &[u8]) -> Vec<u8> {
-        use ed25519_dalek::Signer;
-        self.signing_key.sign(data).to_bytes().to_vec()
+        self.keys.sign(data).0.to_vec()
     }
 
-    pub fn verifying_key(&self) -> VerifyingKey {
-        self.signing_key.verifying_key()
-    }
-
-    /// Ref to the underlying ed25519 signing key Introduced for
-    /// Gallery Phase 3 (2026-08-26) so [`crate::gallery_client`] can
-    /// sign publish / delete canonical messages without duplicating
-    /// the signing surface Callers must not persist or leak this ref
+    /// A copy of the signing seed for [`crate::gallery_client`] to sign
+    /// publish / delete canonical messages with; the copy is wiped when the
+    /// caller drops it Callers must not persist or log it
     #[must_use]
-    pub fn signing_key(&self) -> &SigningKey {
-        &self.signing_key
+    pub fn signing_seed(&self) -> Zeroizing<[u8; 32]> {
+        Zeroizing::new(*self.seed)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ed25519_dalek::Verifier;
+    use alice_sign::{PublicKey, Signature};
+
+    fn public_key(id: &Identity) -> PublicKey {
+        PublicKey(id.did.public_key.as_slice().try_into().unwrap())
+    }
 
     #[test]
     fn create_new_identity() {
@@ -86,8 +94,8 @@ mod tests {
         let id = Identity::load_or_create(dir.path()).unwrap();
         let data = b"hello ALICE";
         let sig_bytes = id.sign(data);
-        let sig = ed25519_dalek::Signature::from_bytes(sig_bytes[..64].try_into().unwrap());
-        assert!(id.verifying_key().verify(data, &sig).is_ok());
+        let sig = Signature(sig_bytes[..64].try_into().unwrap());
+        assert!(public_key(&id).verify_strict(data, &sig));
     }
 
     #[test]
@@ -95,8 +103,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let id = Identity::load_or_create(dir.path()).unwrap();
         let sig_bytes = id.sign(b"original");
-        let sig = ed25519_dalek::Signature::from_bytes(sig_bytes[..64].try_into().unwrap());
-        assert!(id.verifying_key().verify(b"tampered", &sig).is_err());
+        let sig = Signature(sig_bytes[..64].try_into().unwrap());
+        assert!(!public_key(&id).verify(b"tampered", &sig));
     }
 
     #[test]

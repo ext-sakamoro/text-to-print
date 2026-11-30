@@ -521,24 +521,23 @@ mod tests {
 
     // ── Gallery Phase 3 (2026-08-26) tests ────────────────────────
 
-    use ed25519_dalek::SigningKey;
+    use alice_sign::KeyPair;
 
     /// A worker clock after every time these tests sign (2027-01-01T00:00:00Z)
     const TEST_NOW_MS: u64 = 1_798_761_600_000;
 
-    fn sign_message(key: &SigningKey, message: &[u8]) -> String {
-        hex::encode(text_to_print_gallery_sign::sign(key.to_bytes(), message))
+    fn sign_message(seed: &[u8; 32], message: &[u8]) -> String {
+        hex::encode(text_to_print_gallery_sign::sign(*seed, message))
     }
 
-    fn make_gallery_identity() -> (SigningKey, String) {
+    fn make_gallery_identity() -> ([u8; 32], String) {
         // Deterministic seed so the test doesn't rely on OS entropy in wasm32
         let seed = [7u8; 32];
-        let signing_key = SigningKey::from_bytes(&seed);
         let did = format!(
             "did:key:{}",
-            hex::encode(signing_key.verifying_key().as_bytes())
+            hex::encode(KeyPair::from_seed(seed).public().0)
         );
-        (signing_key, did)
+        (seed, did)
     }
 
     #[test]

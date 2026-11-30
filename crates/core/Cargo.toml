@@ -12,12 +12,15 @@ alice-physics = { workspace = true }
 glam = "0.29"
 image = { version = "0.25", default-features = false, features = ["png"] }
 rusqlite = { workspace = true }
-ed25519-dalek = { workspace = true }
-rand = { workspace = true }
+alice-crypto = { workspace = true }
+zeroize = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["raw_value"] }
 # strict Ed25519 verification of licence keys
-alice-sign = { git = "https://github.com/ext-sakamoro/ALICE-Sign", branch = "main", version = "0.1" }
+alice-sign = { workspace = true }
+# only the curve-point check of a verifier key (alice-sign has no public-key validation yet); the same
+# ed25519-dalek 3 alice-sign links, so one curve25519-dalek
+ed25519-dalek = { version = "3", default-features = false }
 uuid = { workspace = true }
 alice-ephemeris = { workspace = true }
 anyhow = { workspace = true }

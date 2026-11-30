@@ -6,7 +6,7 @@
 //! request must not make a different request acceptable
 
 use super::*;
-use ed25519_dalek::SigningKey;
+use alice_sign::KeyPair;
 
 const ID: &str = "018f4e8c-0000-7000-8000-000000000001";
 
@@ -17,21 +17,21 @@ fn check(f: &GalleryPublishFields<'_>) -> Result<(), RejectReason> {
     check_gallery_publish(f, TEST_NOW_MS)
 }
 
-fn identity() -> (SigningKey, String) {
-    let key = SigningKey::from_bytes(&[11u8; 32]);
-    let did = format!("did:key:{}", hex::encode(key.verifying_key().as_bytes()));
+fn identity() -> ([u8; 32], String) {
+    let key = [11u8; 32];
+    let did = format!("did:key:{}", hex::encode(KeyPair::from_seed(key).public().0));
     (key, did)
 }
 
 fn sign(
-    key: &SigningKey,
+    key: &[u8; 32],
     did: &str,
     nickname: Option<&str>,
     lol: &str,
     created_at: &str,
 ) -> String {
     let message = gallery_publish_message(&fields(did, nickname, lol, created_at, "")).unwrap();
-    hex::encode(text_to_print_gallery_sign::sign(key.to_bytes(), &message))
+    hex::encode(text_to_print_gallery_sign::sign(*key, &message))
 }
 
 fn fields<'a>(

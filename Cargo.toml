@@ -31,7 +31,7 @@ alice-llm = { git = "https://github.com/ext-sakamoro/ALICE-LLM", branch = "main"
 alice-bamboo = { git = "https://github.com/ext-sakamoro/ALICE-Bamboo", branch = "main", version = "0.1" }
 alice-physics = { git = "https://github.com/ext-sakamoro/ALICE-Physics", branch = "main", version = "4" }
 # SHA-256 of downloaded model files (alice_crypto::sha256)
-alice-crypto = { git = "https://github.com/ext-sakamoro/ALICE-Crypto", branch = "main", version = "0.7" }
+alice-crypto = { git = "https://github.com/ext-sakamoro/ALICE-Crypto", branch = "main", version = "0.7", default-features = false, features = ["std-base", "sha256"] }
 alice-browser-secure = { git = "https://github.com/ext-sakamoro/ALICE-Browser-Secure", branch = "main", version = "0.1" }
 
 # GUI
@@ -48,9 +48,9 @@ serde_json = "1"
 # database
 rusqlite = { version = "0.41", features = ["bundled"] }
 
-# crypto
-ed25519-dalek = { version = "2", features = ["rand_core"] }
-rand = "0.8"
+# crypto (Ed25519 through alice-sign; seeds from the OS CSPRNG through alice-crypto, wiped after use)
+alice-sign = { git = "https://github.com/ext-sakamoro/ALICE-Sign", branch = "main", version = "0.2" }
+zeroize = "1"
 
 # logging
 tracing = "0.1"

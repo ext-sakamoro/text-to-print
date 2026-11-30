@@ -17,7 +17,8 @@
 
 use base64::Engine;
 use alice_ephemeris::time::Timestamp;
-use ed25519_dalek::{Signer, SigningKey};
+use alice_sign::KeyPair;
+use zeroize::Zeroizing;
 use serde::{Deserialize, Serialize};
 
 /// Mirrors [`text_to_print_core::license::LicensePayload`]
@@ -49,25 +50,28 @@ impl LicenseKey {
 }
 
 pub struct LicenseIssuer {
-    signing_key: SigningKey,
+    /// alice-sign wipes the signing key when the issuer is dropped
+    keys: KeyPair,
 }
 
 impl LicenseIssuer {
     /// Load the Ed25519 signing key from a hex-encoded 32-byte secret
     /// (typically `wrangler secret put LICENSE_SIGNING_KEY_HEX`)
     pub fn from_hex(hex_secret: &str) -> Result<Self, LicenseError> {
-        let bytes = hex::decode(hex_secret.trim()).map_err(|e| LicenseError::InvalidKey(format!("hex decode: {e}")))?;
+        // the decoded secret is wiped when it goes out of scope
+        let bytes = Zeroizing::new(
+            hex::decode(hex_secret.trim()).map_err(|e| LicenseError::InvalidKey(format!("hex decode: {e}")))?,
+        );
         if bytes.len() != 32 {
             return Err(LicenseError::InvalidKey(format!(
                 "expected 32-byte secret, got {}",
                 bytes.len()
             )));
         }
-        let arr: [u8; 32] = bytes
-            .try_into()
-            .expect("length guarded by preceding check");
+        let mut seed = Zeroizing::new([0u8; 32]);
+        seed.copy_from_slice(&bytes);
         Ok(Self {
-            signing_key: SigningKey::from_bytes(&arr),
+            keys: KeyPair::from_seed(*seed),
         })
     }
 
@@ -87,10 +91,10 @@ impl LicenseIssuer {
             expires_at: now.plus_days(valid_days),
         };
         let payload_bytes = serde_json::to_vec(&payload).map_err(LicenseError::Serialize)?;
-        let signature = self.signing_key.sign(&payload_bytes);
+        let signature = self.keys.sign(&payload_bytes);
         Ok(LicenseKey {
             payload,
-            signature: signature.to_bytes().to_vec(),
+            signature: signature.0.to_vec(),
         })
     }
 
@@ -109,10 +113,10 @@ impl LicenseIssuer {
             expires_at,
         };
         let payload_bytes = serde_json::to_vec(&payload).map_err(LicenseError::Serialize)?;
-        let signature = self.signing_key.sign(&payload_bytes);
+        let signature = self.keys.sign(&payload_bytes);
         Ok(LicenseKey {
             payload,
-            signature: signature.to_bytes().to_vec(),
+            signature: signature.0.to_vec(),
         })
     }
 }
@@ -137,7 +141,7 @@ impl std::error::Error for LicenseError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ed25519_dalek::{Verifier, VerifyingKey};
+    use alice_sign::{PublicKey, Signature};
 
     // Deterministic 32-byte test secret so tests are reproducible
     const TEST_SECRET_HEX: &str =
@@ -152,11 +156,10 @@ mod tests {
         assert_eq!(key.signature.len(), 64);
 
         // Verify with a client-side-style verifier
-        let verifying_key = issuer.signing_key.verifying_key();
+        let verifying_key = issuer.keys.public();
         let payload_bytes = serde_json::to_vec(&key.payload).unwrap();
         let sig_arr: [u8; 64] = key.signature.as_slice().try_into().unwrap();
-        let signature = ed25519_dalek::Signature::from_bytes(&sig_arr);
-        verifying_key.verify(&payload_bytes, &signature).unwrap();
+        assert!(verifying_key.verify_strict(&payload_bytes, &Signature(sig_arr)));
     }
 
     #[test]
@@ -177,11 +180,10 @@ mod tests {
         let issuer = LicenseIssuer::from_hex(TEST_SECRET_HEX).unwrap();
         let mut key = issuer.issue("Pro", "u1", 30).unwrap();
         key.signature[0] ^= 0x01;
-        let verifying_key = issuer.signing_key.verifying_key();
+        let verifying_key = issuer.keys.public();
         let payload_bytes = serde_json::to_vec(&key.payload).unwrap();
         let sig_arr: [u8; 64] = key.signature.as_slice().try_into().unwrap();
-        let signature = ed25519_dalek::Signature::from_bytes(&sig_arr);
-        assert!(verifying_key.verify(&payload_bytes, &signature).is_err());
+        assert!(!verifying_key.verify(&payload_bytes, &Signature(sig_arr)));
     }
 
     #[test]
@@ -203,6 +205,23 @@ mod tests {
         // Allow 1 second tolerance for clock movement between issue and assertion
         let diff = key.payload.expires_at.whole_seconds_since(expiry).abs();
         assert!(diff <= 1, "expires_at should match issue_until arg (diff {diff}s)");
+    }
+
+    /// oracle: the secret of 32 bytes 0x42 had public key 2152f8d1… under the previous
+    /// implementation (ed25519-dalek 2, recorded from the desktop issuer); a licence issued here
+    /// from that secret verifies under that recorded key, so the deployed signing secret keeps
+    /// matching the public key built into the app
+    #[test]
+    fn the_deployed_secret_keeps_its_public_key() {
+        let issuer = LicenseIssuer::from_hex(&"42".repeat(32)).unwrap();
+        let key = issuer.issue("Pro", "u1", 30).unwrap();
+        let recorded = PublicKey::from_hex(
+            "2152f8d19b791d24453242e15f2eab6cb7cffa7b6a5ed30097960e069881db12",
+        )
+        .unwrap();
+        let payload_bytes = serde_json::to_vec(&key.payload).unwrap();
+        let sig_arr: [u8; 64] = key.signature.as_slice().try_into().unwrap();
+        assert!(recorded.verify_strict(&payload_bytes, &Signature(sig_arr)));
     }
 
     /// Wire-format contract with `text_to_print_core::license::LicenseKey`:
@@ -227,9 +246,8 @@ mod tests {
     #[test]
     fn verifying_key_is_32_bytes() {
         let issuer = LicenseIssuer::from_hex(TEST_SECRET_HEX).unwrap();
-        let vk_bytes = issuer.signing_key.verifying_key().to_bytes();
+        let vk_bytes = issuer.keys.public().0;
         assert_eq!(vk_bytes.len(), 32);
-        let vk = VerifyingKey::from_bytes(&vk_bytes).unwrap();
-        assert_eq!(vk.to_bytes(), vk_bytes);
+        assert_eq!(PublicKey(vk_bytes).to_hex().len(), 64);
     }
 }

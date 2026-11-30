@@ -63,7 +63,7 @@ impl Panics {
 
 #[test]
 fn issuing_a_license_with_an_unrepresentable_validity_is_an_error_not_a_panic() {
-    let issuer = LicenseIssuer::generate();
+    let issuer = LicenseIssuer::generate().expect("OS random source");
     let mut p = Panics::default();
     // a timestamp holds roughly +-262 143 years: 96 million days is past the end of the range
     let unrepresentable = [
@@ -93,7 +93,7 @@ fn issuing_a_license_with_an_unrepresentable_validity_is_an_error_not_a_panic() 
 
 #[test]
 fn ordinary_validity_spans_still_issue_and_verify() {
-    let issuer = LicenseIssuer::generate();
+    let issuer = LicenseIssuer::generate().expect("OS random source");
     let verifier = LicenseVerifier::new(&issuer.public_key_bytes()).expect("public key");
     for days in [1_i64, 30, 365, 36_500] {
         let key = issuer
@@ -125,7 +125,7 @@ fn ordinary_validity_spans_still_issue_and_verify() {
 
 #[test]
 fn license_parsing_and_verification_never_panic_on_hostile_input() {
-    let issuer = LicenseIssuer::generate();
+    let issuer = LicenseIssuer::generate().expect("OS random source");
     let ok = issuer.issue(Tier::Pro, "user", 30).expect("issue");
     let good = ok.to_base64().expect("base64");
     let mut p = Panics::default();

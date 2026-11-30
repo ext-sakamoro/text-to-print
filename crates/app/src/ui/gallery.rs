@@ -285,11 +285,11 @@ fn spawn_preview_generation(state: &mut AppState, lol_source: String) {
 
 fn spawn_gallery_delete(state: &AppState, identity: &Identity, id: String, author_did: String) {
     let endpoint = GalleryClient::resolve_endpoint();
-    let signing_key = identity.signing_key().clone();
+    let seed = identity.signing_seed();
     let tx = state.result_tx.clone();
     state.runtime.spawn(async move {
         let client = GalleryClient::new(endpoint);
-        match client.delete(&signing_key, &id, &author_did).await {
+        match client.delete(&seed, &id, &author_did).await {
             Ok(()) => {
                 tracing::info!(id, "gallery post deleted");
                 // Trigger a fresh list fetch so the removed row disappears
@@ -314,7 +314,7 @@ pub(crate) fn spawn_gallery_publish(
     nickname: String,
 ) {
     let endpoint = GalleryClient::resolve_endpoint();
-    let signing_key = identity.signing_key().clone();
+    let seed = identity.signing_seed();
     let author_did = identity.did.id.clone();
     let tx = state.result_tx.clone();
     state.runtime.spawn(async move {
@@ -330,14 +330,7 @@ pub(crate) fn spawn_gallery_publish(
             Some(nickname.as_str())
         };
         match client
-            .publish(
-                &signing_key,
-                &id,
-                &author_did,
-                nick,
-                &lol_source,
-                &created_at,
-            )
+            .publish(&seed, &id, &author_did, nick, &lol_source, &created_at)
             .await
         {
             Ok(()) => {

@@ -14,7 +14,6 @@
 //! `GalleryClient::delete`
 
 use anyhow::{Context, Result};
-use ed25519_dalek::SigningKey;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -127,7 +126,7 @@ impl GalleryClient {
     }
 
     /// Publish a Gallery post signs the canonical message with the
-    /// supplied [`SigningKey`] and forwards to the Worker for validate +
+    /// supplied signing seed and forwards to the Worker for validate +
     /// insert The `id` should be a fresh UUID v7 (`uuid::Uuid::now_v7()`)
     /// The `created_at` is the RFC 3339 UTC time with `Z` and 3 fraction
     /// digits (`Timestamp::rfc3339_millis_z`)
@@ -137,7 +136,7 @@ impl GalleryClient {
     /// - Server-side reject (return body is echoed in the error message)
     pub async fn publish(
         &self,
-        signing_key: &SigningKey,
+        seed: &[u8; 32],
         id: &str,
         author_did: &str,
         author_nickname: Option<&str>,
@@ -145,7 +144,7 @@ impl GalleryClient {
         created_at: &str,
     ) -> Result<()> {
         let body = signed_publish_request(
-            signing_key,
+            seed,
             id,
             author_did,
             author_nickname,
@@ -175,8 +174,8 @@ impl GalleryClient {
     /// - Network or non-2xx status
     /// - 404 (row not found or ownership mismatch — both collapsed by
     ///   the Worker to avoid ownership info leak)
-    pub async fn delete(&self, signing_key: &SigningKey, id: &str, author_did: &str) -> Result<()> {
-        let body = signed_delete_request(signing_key, id, author_did)?;
+    pub async fn delete(&self, seed: &[u8; 32], id: &str, author_did: &str) -> Result<()> {
+        let body = signed_delete_request(seed, id, author_did)?;
         let url = format!("{}/{}", self.endpoint, id);
         let resp = self
             .client
@@ -196,7 +195,7 @@ impl GalleryClient {
 
 /// The `POST /publish` body: the fields as given and their signature
 fn signed_publish_request(
-    signing_key: &SigningKey,
+    seed: &[u8; 32],
     id: &str,
     author_did: &str,
     author_nickname: Option<&str>,
@@ -210,26 +209,16 @@ fn signed_publish_request(
         author_nickname: author_nickname.map(str::to_string),
         lol_source: lol_source.to_string(),
         created_at: created_at.to_string(),
-        signature: hex::encode(text_to_print_gallery_sign::sign(
-            signing_key.to_bytes(),
-            &message,
-        )),
+        signature: hex::encode(text_to_print_gallery_sign::sign(*seed, &message)),
     })
 }
 
 /// The `DELETE /{id}` body for the post `id`: its author and their signature
-fn signed_delete_request(
-    signing_key: &SigningKey,
-    id: &str,
-    author_did: &str,
-) -> Result<DeleteRequest> {
+fn signed_delete_request(seed: &[u8; 32], id: &str, author_did: &str) -> Result<DeleteRequest> {
     let message = delete_message(id, author_did)?;
     Ok(DeleteRequest {
         author_did: author_did.to_string(),
-        signature: hex::encode(text_to_print_gallery_sign::sign(
-            signing_key.to_bytes(),
-            &message,
-        )),
+        signature: hex::encode(text_to_print_gallery_sign::sign(*seed, &message)),
     })
 }
 
@@ -316,8 +305,8 @@ mod tests {
     /// another order is refused here as it would be there
     #[test]
     fn the_request_bodies_carry_what_was_signed() {
-        let key = SigningKey::from_bytes(&[11u8; 32]);
-        let public = key.verifying_key().to_bytes();
+        let key = [11u8; 32];
+        let public = alice_sign::KeyPair::from_seed(key).public().0;
         let did = format!("did:key:{}", hex::encode(public));
         let id = "018f4e8c-0000-7000-8000-000000000001";
 
