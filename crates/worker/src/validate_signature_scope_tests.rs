@@ -19,7 +19,7 @@ fn check(f: &GalleryPublishFields<'_>) -> Result<(), RejectReason> {
 
 fn identity() -> ([u8; 32], String) {
     let key = [11u8; 32];
-    let did = format!("did:key:{}", hex::encode(KeyPair::from_seed(key).public().0));
+    let did = format!("did:key:{}", hex::encode(*KeyPair::from_seed(&key).public().as_bytes()));
     (key, did)
 }
 

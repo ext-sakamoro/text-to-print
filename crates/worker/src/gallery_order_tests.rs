@@ -16,7 +16,7 @@ const NOW_MS: u64 = 1_792_886_400_000;
 
 fn signed(created_at: &str) -> (String, String) {
     let key = [5u8; 32];
-    let did = format!("did:key:{}", hex::encode(KeyPair::from_seed(key).public().0));
+    let did = format!("did:key:{}", hex::encode(*KeyPair::from_seed(&key).public().as_bytes()));
     let unsigned = GalleryPublishFields {
         id: ID,
         author_did: &did,

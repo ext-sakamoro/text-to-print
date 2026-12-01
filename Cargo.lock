@@ -369,8 +369,8 @@ dependencies = [
 
 [[package]]
 name = "alice-sign"
-version = "0.2.0"
-source = "git+https://github.com/ext-sakamoro/ALICE-Sign?branch=main#bb9637e2172c71d99616f61b4034ee9dc43af562"
+version = "0.3.0"
+source = "git+https://github.com/ext-sakamoro/ALICE-Sign?branch=main#8103766495e3288087fc7cfeeee7e302ed6a3dd7"
 dependencies = [
  "ed25519-dalek",
  "sha2 0.11.2",
@@ -5344,7 +5344,6 @@ dependencies = [
  "anyhow",
  "base64",
  "directories",
- "ed25519-dalek",
  "glam",
  "hex",
  "image",

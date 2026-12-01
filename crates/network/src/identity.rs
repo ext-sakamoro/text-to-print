@@ -73,11 +73,11 @@ impl Identity {
             write_owner_only(&key_path, seed.as_ref())?;
         }
 
-        let keys = KeyPair::from_seed(*seed);
+        let keys = KeyPair::from_seed(&seed);
         let public = keys.public();
         let did = Did {
-            id: format!("did:key:{}", hex::encode(public.0)),
-            public_key: public.0.to_vec(),
+            id: format!("did:key:{}", hex::encode(public.as_bytes())),
+            public_key: public.as_bytes().to_vec(),
         };
 
         Ok(Self { seed, keys, did })
@@ -102,7 +102,7 @@ mod tests {
     use alice_sign::{PublicKey, Signature};
 
     fn public_key(id: &Identity) -> PublicKey {
-        PublicKey(id.did.public_key.as_slice().try_into().unwrap())
+        PublicKey::from_bytes(&id.did.public_key.as_slice().try_into().unwrap()).unwrap()
     }
 
     #[test]
