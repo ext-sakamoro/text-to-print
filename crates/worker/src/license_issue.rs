@@ -71,7 +71,7 @@ impl LicenseIssuer {
         let mut seed = Zeroizing::new([0u8; 32]);
         seed.copy_from_slice(&bytes);
         Ok(Self {
-            keys: KeyPair::from_seed(*seed),
+            keys: KeyPair::from_seed(&seed),
         })
     }
 
@@ -246,8 +246,8 @@ mod tests {
     #[test]
     fn verifying_key_is_32_bytes() {
         let issuer = LicenseIssuer::from_hex(TEST_SECRET_HEX).unwrap();
-        let vk_bytes = issuer.keys.public().0;
+        let vk_bytes = *issuer.keys.public().as_bytes();
         assert_eq!(vk_bytes.len(), 32);
-        assert_eq!(PublicKey(vk_bytes).to_hex().len(), 64);
+        assert_eq!(PublicKey::from_bytes(&vk_bytes).unwrap().to_hex().len(), 64);
     }
 }

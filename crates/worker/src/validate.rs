@@ -535,7 +535,7 @@ mod tests {
         let seed = [7u8; 32];
         let did = format!(
             "did:key:{}",
-            hex::encode(KeyPair::from_seed(seed).public().0)
+            hex::encode(*KeyPair::from_seed(&seed).public().as_bytes())
         );
         (seed, did)
     }

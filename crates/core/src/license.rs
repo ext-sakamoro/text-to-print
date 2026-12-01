@@ -1,8 +1,6 @@
 use alice_ephemeris::time::Timestamp;
 use alice_sign::signature::{KeyPair, PUBLIC_KEY_LENGTH, SIGNATURE_LENGTH};
 use anyhow::{Context, Result, bail};
-// only for the curve-point check of a verifier key (alice-sign has no public-key validation yet)
-use ed25519_dalek::VerifyingKey;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
@@ -57,7 +55,7 @@ impl LicenseIssuer {
     pub fn from_bytes(bytes: &[u8; 32]) -> Self {
         Self {
             seed: Zeroizing::new(*bytes),
-            keys: KeyPair::from_seed(*bytes),
+            keys: KeyPair::from_seed(bytes),
         }
     }
 
@@ -68,7 +66,7 @@ impl LicenseIssuer {
 
     /// 公開鍵バイト（バイナリに埋め込み用）
     pub fn public_key_bytes(&self) -> [u8; PUBLIC_KEY_LENGTH] {
-        self.keys.public().0
+        *self.keys.public().as_bytes()
     }
 
     /// ライセンスキーを発行
@@ -101,16 +99,16 @@ impl LicenseIssuer {
 
 /// ライセンス検証器（アプリ側で使用）
 pub struct LicenseVerifier {
-    public_key: [u8; PUBLIC_KEY_LENGTH],
+    public_key: alice_sign::PublicKey,
 }
 
 impl LicenseVerifier {
     pub fn new(public_key_bytes: &[u8; PUBLIC_KEY_LENGTH]) -> Result<Self> {
-        // refuse bytes that are not a curve point here rather than at every verify
-        VerifyingKey::from_bytes(public_key_bytes)?;
-        Ok(Self {
-            public_key: *public_key_bytes,
-        })
+        // refuse bytes that are not a key here rather than at every verify: alice-sign reads only
+        // the canonical encoding of a curve point that is not of small order
+        let public_key = alice_sign::PublicKey::from_bytes(public_key_bytes)
+            .map_err(|e| anyhow::anyhow!("invalid license public key: {e}"))?;
+        Ok(Self { public_key })
     }
 
     /// DID の公開鍵からライセンス検証器を作成
@@ -139,7 +137,8 @@ impl LicenseVerifier {
             .as_slice()
             .try_into()
             .map_err(|_| anyhow::anyhow!("invalid signature length"))?;
-        if !alice_sign::PublicKey(self.public_key)
+        if !self
+            .public_key
             .verify_strict(&key.signed_payload, &alice_sign::Signature(sig_bytes))
         {
             bail!("license signature does not verify");
@@ -289,6 +288,42 @@ mod tests {
         let issuer = LicenseIssuer::generate().unwrap();
         let verifier = LicenseVerifier::new(&issuer.public_key_bytes()).unwrap();
         assert!(verifier.verify(&key).is_err());
+    }
+
+    /// oracle: RFC 8032 / the curve's own encodings, not this module's output: the identity point
+    /// (y = 1, small order), the identity written as y = p + 1 (not canonical), y = p + 3 (on the curve,
+    /// not canonical, canonical form y = 3) and y = 2 (no x on the curve) are not license keys
+    #[test]
+    fn a_verifier_refuses_bytes_that_are_not_a_canonical_key_of_large_order() {
+        let mut identity = [0u8; 32];
+        identity[0] = 1;
+        let mut identity_p1 = [0xffu8; 32];
+        identity_p1[0] = 0xee;
+        identity_p1[31] = 0x7f;
+        let mut y_p3 = [0xffu8; 32];
+        y_p3[0] = 0xf0;
+        y_p3[31] = 0x7f;
+        let mut off_curve = [0u8; 32];
+        off_curve[0] = 2;
+        for (bytes, what) in [
+            (identity, "small order"),
+            (identity_p1, "y = p + 1"),
+            (y_p3, "y = p + 3"),
+            (off_curve, "not on the curve"),
+        ] {
+            assert!(LicenseVerifier::new(&bytes).is_err(), "{what}");
+            assert!(
+                LicenseVerifier::from_did_public_key(&bytes).is_err(),
+                "{what}"
+            );
+        }
+        // the canonical form of y = p + 3 is a key, and an issuer's key is one
+        let mut y3 = [0u8; 32];
+        y3[0] = 3;
+        assert!(LicenseVerifier::new(&y3).is_ok());
+        assert!(
+            LicenseVerifier::new(&LicenseIssuer::generate().unwrap().public_key_bytes()).is_ok()
+        );
     }
 
     #[test]

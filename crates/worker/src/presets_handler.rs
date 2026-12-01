@@ -31,7 +31,7 @@ use worker::{Request, Response, Result as WorkerResult, RouteContext};
 /// worker 側で最低限の preset を返せるように compile-time embed
 const DEFAULT_PRESETS_JSON: &str = include_str!("default_presets.json");
 
-/// KV binding name (wrangler.toml `[[kv_namespaces]] binding = "PRESETS_KV"`)
+/// KV binding name (wrangler.toml の kv_namespaces 配列表の `binding = "PRESETS_KV"`)
 const KV_BINDING: &str = "PRESETS_KV";
 
 /// KV key で preset JSON 全体を保存する (単一 blob 方式、update = replace)

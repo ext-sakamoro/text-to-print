@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### Security — alice-sign を 0.3 に上げ、公開鍵の検査を alice-sign に寄せる (2026-12-01)
+
+- alice-sign 0.3 (main 8103766) は公開鍵を読む時に、曲線上にない・正規形でない・小さい位数の bytes を拒否する `LicenseVerifier::new` の点の検査はこれに置き換え、ed25519-dalek の直接の依存を外した (lock で ed25519-dalek を使うのは alice-sign だけ)
+- **Behavior change:** `LicenseVerifier::new` は正規形でない公開鍵と小さい位数の公開鍵も拒否する (これまでは曲線上の点かだけを見た) Gallery の `verify` は公開鍵として読めない bytes に false を返す
+- 署名と公開鍵の bytes は変わらない (`license_backcompat` / `identity_signing` は green のまま)
+
+### Changed — 公開文の検査を ALICE-Audit の版にそろえる (2026-12-01)
+
+- CI: 公開文の検査 (`scripts/public_text.sh` / `.github/workflows/public-text.yml` / `scripts/test_public_text.py`) を ALICE-Audit の版にそろえ、検査器の pin を ALICE-Law a5824065 に上げた 枝の最初の push はその push が新しく公開する commit だけを読む
+
 ### Security — 端末の識別子の鍵 file を持ち主だけが読める形にする (2026-11-30)
 
 - `identity.key` (端末の識別子の秘密の種) を unix では mode 0600 で新しく作る (以前は既定の権限で、umask 022 なら他の利用者が読めた) 既にある file は読む前に 0600 に狭める (鍵の bytes は変えない、DID は同じ)

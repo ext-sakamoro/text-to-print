@@ -13,7 +13,7 @@ const ID: &str = "018f4e8c-0000-7000-8000-000000000001";
 
 fn identity() -> ([u8; 32], [u8; 32], String) {
     let key = [11u8; 32];
-    let public = alice_sign::KeyPair::from_seed(key).public().0;
+    let public = *alice_sign::KeyPair::from_seed(&key).public().as_bytes();
     (key, public, format!("did:key:{}", hex::encode(public)))
 }
 

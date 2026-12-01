@@ -61,13 +61,15 @@ pub fn delete_message(id: &str, author_did: &str) -> Result<Vec<u8>, SerialError
 /// Sign `message` with the Ed25519 key whose 32-byte seed is `seed`
 #[must_use]
 pub fn sign(seed: [u8; 32], message: &[u8]) -> [u8; 64] {
-    KeyPair::from_seed(seed).sign(message).0
+    KeyPair::from_seed(&seed).sign(message).0
 }
 
-/// Whether `signature` is a valid strict Ed25519 signature of `message` by `public_key`
+/// Whether `signature` is a valid strict Ed25519 signature of `message` by `public_key` (bytes
+/// that are not a public key, refused by alice-sign when read, verify nothing)
 #[must_use]
 pub fn verify(public_key: [u8; 32], message: &[u8], signature: [u8; 64]) -> bool {
-    PublicKey(public_key).verify_strict(message, &Signature(signature))
+    PublicKey::from_bytes(&public_key)
+        .is_ok_and(|pk| pk.verify_strict(message, &Signature(signature)))
 }
 
 #[cfg(test)]
@@ -87,7 +89,7 @@ mod tests {
     }
 
     fn public() -> [u8; 32] {
-        KeyPair::from_seed(SEED).public().0
+        *KeyPair::from_seed(&SEED).public().as_bytes()
     }
 
     #[test]

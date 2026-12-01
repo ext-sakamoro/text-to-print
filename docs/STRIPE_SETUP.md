@@ -49,7 +49,7 @@ cd ~/text-to-print/crates/worker
 
 # 初回のみ D1 作成
 wrangler d1 create text-to-print-shares
-# → 出力の database_id を wrangler.toml の [[d1_databases]] database_id にコピー
+# → 出力の database_id を wrangler.toml の d1_databases 配列表の database_id にコピー
 
 # schema 適用 (dev は --local、production は --remote)
 wrangler d1 execute text-to-print-shares --file=migrations/0001_init.sql --local
