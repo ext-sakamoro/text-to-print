@@ -30,7 +30,7 @@ kind = "unmaintained"
 crate = "zvariant"
 version = "5.15.1"
 dependents = [
-    "accesskit_atspi_common 0.21.1",
+    "accesskit_atspi_common 0.21.2",
     "atspi-common 0.13.0",
     "zbus 5.19.0",
     "zbus-lockstep 0.5.2",
@@ -42,8 +42,8 @@ dependents = [
 fixed = []
 expires = "2026-12-18"
 until = "accesskit_unix > 0.24.1 on zbus 6"
-reason = "zvariant 5.15.1 <- (accesskit_atspi_common 0.21.1, atspi-common 0.13.0, zbus 5.19.0, zbus-lockstep 0.5.2, zbus_macros 5.19.0, zbus_names 4.3.5, zbus_xml 5.2.1) <- atspi 0.29.0 / atspi-common 0.13.0 / atspi-proxies 0.13.0 <- accesskit_unix 0.24.1 <- accesskit_winit 0.34.2 <- egui-winit 0.37.0 <- eframe 0.37.0 <- text-to-print (crates/app); compiled on Linux only (cargo tree --locked --target x86_64-unknown-linux-gnu -e normal,build -i zvariant@5.15.1; 0 lines for aarch64-apple-darwin and x86_64-pc-windows-msvc); no release removes it yet: accesskit_unix 0.24.1 (newest) uses zbus 5.19, and zbus 5 still pulls zvariant / zbus_names / zvariant_derive as separate crates; zbus 6 drops them; eframe 0.37 moved the hold from the 4.x versions (zbus 4.4, eframe 0.31) to these 5.x versions; no ALICE crate replaces the platform screen-reader bridge"
-until_release = [{crate = "accesskit_unix", newer_than = "0.24.1"}]
+reason = "zvariant 5.15.1 <- (accesskit_atspi_common 0.21.2, atspi-common 0.13.0, zbus 5.19.0, zbus-lockstep 0.5.2, zbus_macros 5.19.0, zbus_names 4.3.5, zbus_xml 5.2.1) <- atspi 0.29.0 / atspi-common 0.13.0 / atspi-proxies 0.13.0 <- accesskit_unix 0.24.2 <- accesskit_winit 0.34.2 <- egui-winit 0.37.0 <- eframe 0.37.0 <- text-to-print (crates/app); compiled on Linux only (cargo tree --locked --target x86_64-unknown-linux-gnu -e normal,build -i zvariant@5.15.1; 0 lines for aarch64-apple-darwin and x86_64-pc-windows-msvc); no release removes it yet: accesskit_unix 0.24.2 (newest) uses zbus 5.19, and zbus 5 still pulls zvariant / zbus_names / zvariant_derive as separate crates; zbus 6 drops them; eframe 0.37 moved the hold from the 4.x versions (zbus 4.4, eframe 0.31) to these 5.x versions; no ALICE crate replaces the platform screen-reader bridge"
+until_release = [{crate = "accesskit_unix", newer_than = "0.24.2"}]
 
 [[hold]]
 id = "RUSTSEC-2026-0371"
@@ -54,8 +54,8 @@ dependents = ["atspi-common 0.13.0", "zbus 5.19.0", "zbus_macros 5.19.0", "zbus_
 fixed = []
 expires = "2026-12-18"
 until = "accesskit_unix > 0.24.1 on zbus 6"
-reason = "zbus_names 4.3.5 <- (atspi-common 0.13.0, zbus 5.19.0, zbus_macros 5.19.0, zbus_xml 5.2.1) <- atspi 0.29.0 / atspi-common 0.13.0 / atspi-proxies 0.13.0 <- accesskit_unix 0.24.1 <- accesskit_winit 0.34.2 <- egui-winit 0.37.0 <- eframe 0.37.0 <- text-to-print (crates/app); compiled on Linux only (cargo tree --locked --target x86_64-unknown-linux-gnu -e normal,build -i zbus_names@4.3.5; 0 lines for aarch64-apple-darwin and x86_64-pc-windows-msvc); no release removes it yet: accesskit_unix 0.24.1 (newest) uses zbus 5.19, and zbus 5 still pulls zvariant / zbus_names / zvariant_derive as separate crates; zbus 6 drops them; eframe 0.37 moved the hold from the 4.x versions (zbus 4.4, eframe 0.31) to these 5.x versions; no ALICE crate replaces the platform screen-reader bridge"
-until_release = [{crate = "accesskit_unix", newer_than = "0.24.1"}]
+reason = "zbus_names 4.3.5 <- (atspi-common 0.13.0, zbus 5.19.0, zbus_macros 5.19.0, zbus_xml 5.2.1) <- atspi 0.29.0 / atspi-common 0.13.0 / atspi-proxies 0.13.0 <- accesskit_unix 0.24.2 <- accesskit_winit 0.34.2 <- egui-winit 0.37.0 <- eframe 0.37.0 <- text-to-print (crates/app); compiled on Linux only (cargo tree --locked --target x86_64-unknown-linux-gnu -e normal,build -i zbus_names@4.3.5; 0 lines for aarch64-apple-darwin and x86_64-pc-windows-msvc); no release removes it yet: accesskit_unix 0.24.2 (newest) uses zbus 5.19, and zbus 5 still pulls zvariant / zbus_names / zvariant_derive as separate crates; zbus 6 drops them; eframe 0.37 moved the hold from the 4.x versions (zbus 4.4, eframe 0.31) to these 5.x versions; no ALICE crate replaces the platform screen-reader bridge"
+until_release = [{crate = "accesskit_unix", newer_than = "0.24.2"}]
 
 [[hold]]
 id = "RUSTSEC-2026-0372"
@@ -66,5 +66,5 @@ dependents = ["zvariant 5.15.1"]
 fixed = []
 expires = "2026-12-18"
 until = "accesskit_unix > 0.24.1 on zbus 6"
-reason = "zvariant_derive 5.15.1 (proc-macro) <- zvariant 5.15.1 <- zbus 5.19.0 / atspi <- accesskit_unix 0.24.1 <- accesskit_winit 0.34.2 <- egui-winit 0.37.0 <- eframe 0.37.0 <- text-to-print (crates/app); built for Linux targets only (cargo tree --locked --target x86_64-unknown-linux-gnu -e normal,build -i zvariant_derive@5.15.1; 0 lines for aarch64-apple-darwin and x86_64-pc-windows-msvc); no release removes it yet: accesskit_unix 0.24.1 (newest) uses zbus 5.19, and zbus 5 still pulls zvariant / zbus_names / zvariant_derive as separate crates; zbus 6 drops them; eframe 0.37 moved the hold from the 4.x versions (zbus 4.4, eframe 0.31) to these 5.x versions; no ALICE crate replaces the platform screen-reader bridge"
-until_release = [{crate = "accesskit_unix", newer_than = "0.24.1"}]
+reason = "zvariant_derive 5.15.1 (proc-macro) <- zvariant 5.15.1 <- zbus 5.19.0 / atspi <- accesskit_unix 0.24.2 <- accesskit_winit 0.34.2 <- egui-winit 0.37.0 <- eframe 0.37.0 <- text-to-print (crates/app); built for Linux targets only (cargo tree --locked --target x86_64-unknown-linux-gnu -e normal,build -i zvariant_derive@5.15.1; 0 lines for aarch64-apple-darwin and x86_64-pc-windows-msvc); no release removes it yet: accesskit_unix 0.24.2 (newest) uses zbus 5.19, and zbus 5 still pulls zvariant / zbus_names / zvariant_derive as separate crates; zbus 6 drops them; eframe 0.37 moved the hold from the 4.x versions (zbus 4.4, eframe 0.31) to these 5.x versions; no ALICE crate replaces the platform screen-reader bridge"
+until_release = [{crate = "accesskit_unix", newer_than = "0.24.2"}]
