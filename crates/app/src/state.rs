@@ -2814,7 +2814,17 @@ pub(crate) fn withdraw_share_consent(
 }
 
 impl AppState {
+    /// the shipped startup; the app itself goes through `App::with_startup`
+    #[cfg(test)]
     pub fn new(data_dir: PathBuf) -> Self {
+        Self::with_startup(data_dir, crate::startup::Startup::SHIPPED)
+    }
+
+    /// each task `startup` turns off is not started: a missing model stays
+    /// missing (no download, so the sidecar never starts), and no preset sync,
+    /// gallery fetch or share-queue sweep reaches the network; see
+    /// [`crate::startup::Startup`]
+    pub(crate) fn with_startup(data_dir: PathBuf, startup: crate::startup::Startup) -> Self {
         let db_path = data_dir.join("text-to-print.db");
         let db = Database::open(&db_path).expect("failed to open database");
 
@@ -2889,7 +2899,7 @@ impl AppState {
                 status: initial_status,
             });
 
-        if !model_ready {
+        if !model_ready && startup.model_download() {
             let md = models_dir.clone();
             runtime.spawn(async move {
                 if let Err(e) =
@@ -2995,7 +3005,7 @@ impl AppState {
         // before hitting the network Runs once per launch; the offline
         // queue keeps payloads for 24 h (`QUEUE_TTL`) so a subsequent
         // launch drains anything that didn't land this time
-        {
+        if startup.share_sweep() {
             let queue_dir = data_dir.join("share_queue");
             runtime.spawn(async move {
                 tokio::time::sleep(Duration::from_secs(5)).await;
@@ -3056,8 +3066,9 @@ impl AppState {
             .ok()
             .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
         let sync_enabled_db = db.get_presets_sync_enabled(&profile_id).unwrap_or(true);
-        if sync_disabled_env || !sync_enabled_db {
+        if !startup.presets_sync() || sync_disabled_env || !sync_enabled_db {
             tracing::info!(
+                startup = startup.presets_sync(),
                 env_disabled = sync_disabled_env,
                 db_enabled = sync_enabled_db,
                 "presets sync disabled (settings), using bundled/cache only"
@@ -3073,7 +3084,7 @@ impl AppState {
         // Gallery Phase 3 (2026-08-26): background gallery list fetch
         // Same fire-and-forget pattern as preset sync — UI thread never
         // blocks Result lands via `GenerationMessage::GalleryLoaded`
-        {
+        if startup.gallery_fetch() {
             let endpoint = text_to_print_network::gallery_client::GalleryClient::resolve_endpoint();
             spawn_gallery_fetch(&runtime, endpoint, result_tx.clone());
         }
