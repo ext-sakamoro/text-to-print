@@ -2814,7 +2814,18 @@ pub(crate) fn withdraw_share_consent(
 }
 
 impl AppState {
+    /// for tests: nothing reaches the network or downloads (`Startup::CAPTURE`);
+    /// the app itself goes through `App::new`, which uses `Startup::SHIPPED`
+    #[cfg(test)]
     pub fn new(data_dir: PathBuf) -> Self {
+        Self::with_startup(data_dir, crate::startup::Startup::CAPTURE)
+    }
+
+    /// each task `startup` turns off is not started: a missing model stays
+    /// missing (no download, so the sidecar never starts), and no preset sync,
+    /// gallery fetch or share-queue sweep reaches the network; see
+    /// [`crate::startup::Startup`]
+    pub(crate) fn with_startup(data_dir: PathBuf, startup: crate::startup::Startup) -> Self {
         let db_path = data_dir.join("text-to-print.db");
         let db = Database::open(&db_path).expect("failed to open database");
 
@@ -2889,7 +2900,7 @@ impl AppState {
                 status: initial_status,
             });
 
-        if !model_ready {
+        if !model_ready && startup.model_download() {
             let md = models_dir.clone();
             runtime.spawn(async move {
                 if let Err(e) =
@@ -2995,7 +3006,9 @@ impl AppState {
         // before hitting the network Runs once per launch; the offline
         // queue keeps payloads for 24 h (`QUEUE_TTL`) so a subsequent
         // launch drains anything that didn't land this time
-        {
+        // the share endpoint is fixed and an empty queue makes no request, so
+        // `startup_network_tasks_follow_startup` does not see this gate
+        if startup.share_sweep() {
             let queue_dir = data_dir.join("share_queue");
             runtime.spawn(async move {
                 tokio::time::sleep(Duration::from_secs(5)).await;
@@ -3056,8 +3069,9 @@ impl AppState {
             .ok()
             .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
         let sync_enabled_db = db.get_presets_sync_enabled(&profile_id).unwrap_or(true);
-        if sync_disabled_env || !sync_enabled_db {
+        if !startup.presets_sync() || sync_disabled_env || !sync_enabled_db {
             tracing::info!(
+                startup = startup.presets_sync(),
                 env_disabled = sync_disabled_env,
                 db_enabled = sync_enabled_db,
                 "presets sync disabled (settings), using bundled/cache only"
@@ -3073,7 +3087,7 @@ impl AppState {
         // Gallery Phase 3 (2026-08-26): background gallery list fetch
         // Same fire-and-forget pattern as preset sync — UI thread never
         // blocks Result lands via `GenerationMessage::GalleryLoaded`
-        {
+        if startup.gallery_fetch() {
             let endpoint = text_to_print_network::gallery_client::GalleryClient::resolve_endpoint();
             spawn_gallery_fetch(&runtime, endpoint, result_tx.clone());
         }
@@ -4919,5 +4933,89 @@ mod share_opt_out_tests {
             .find("\n    }\n")
             .expect("turn_off_share の本文の終わりが無い");
         assert!(state[start..start + len].contains(concat!("withdraw_share", "_consent(")));
+    }
+}
+
+#[cfg(test)]
+mod startup_wiring_tests {
+    use std::net::TcpListener;
+    use std::time::{Duration, Instant};
+
+    use super::AppState;
+    use crate::startup::Startup;
+
+    /// connections accepted on `listener` within `window`
+    fn count_connections(listener: &TcpListener, window: Duration) -> usize {
+        listener
+            .set_nonblocking(true)
+            .expect("nonblocking listener");
+        let until = Instant::now() + window;
+        let mut n = 0;
+        while Instant::now() < until {
+            match listener.accept() {
+                Ok(_) => n += 1,
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                Err(e) => panic!("accept: {e}"),
+            }
+        }
+        n
+    }
+
+    /// The preset sync and the gallery fetch start only when `Startup` says so:
+    /// both endpoints point at local listeners, and `CAPTURE` must leave them
+    /// silent while `NETWORK` reaches each (a dropped gate in `with_startup`
+    /// turns the first half red, a gate that never opens the second)
+    ///
+    /// One test, because it writes process environment variables; no other test
+    /// of this crate reaches either endpoint (`AppState::new` uses `CAPTURE`)
+    #[test]
+    fn startup_network_tasks_follow_startup() {
+        let presets = TcpListener::bind("127.0.0.1:0").expect("bind presets");
+        let gallery = TcpListener::bind("127.0.0.1:0").expect("bind gallery");
+        // SAFETY: setting variables while other threads may read the environment
+        // is what makes `set_var` unsafe; std serializes its own reads and writes
+        // with one lock, and the readers here (`resolve_endpoint`, the
+        // `TTP_PRESETS_SYNC_DISABLE` check in `with_startup`, in this test or in
+        // another test's `AppState::new`) all go through `std::env::var`
+        // `TTP_PRESETS_SYNC_DISABLE` is left as it is: if it is set, the NETWORK
+        // half fails and says so
+        unsafe {
+            std::env::set_var(
+                "TTP_PRESETS_ENDPOINT",
+                format!("http://{}/presets", presets.local_addr().unwrap()),
+            );
+            std::env::set_var(
+                "TTP_GALLERY_ENDPOINT",
+                format!("http://{}/gallery", gallery.local_addr().unwrap()),
+            );
+        }
+        let window = Duration::from_secs(3);
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let state = AppState::with_startup(dir.path().to_path_buf(), Startup::CAPTURE);
+        let (p, g) = std::thread::scope(|s| {
+            let p = s.spawn(|| count_connections(&presets, window));
+            let g = s.spawn(|| count_connections(&gallery, window));
+            (p.join().unwrap(), g.join().unwrap())
+        });
+        drop(state);
+        assert_eq!(
+            (p, g),
+            (0, 0),
+            "CAPTURE reached the preset / gallery endpoint"
+        );
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let state = AppState::with_startup(dir.path().to_path_buf(), Startup::NETWORK);
+        let (p, g) = std::thread::scope(|s| {
+            let p = s.spawn(|| count_connections(&presets, window));
+            let g = s.spawn(|| count_connections(&gallery, window));
+            (p.join().unwrap(), g.join().unwrap())
+        });
+        drop(state);
+        assert!(p >= 1, "NETWORK never reached the preset endpoint");
+        assert!(g >= 1, "NETWORK never reached the gallery endpoint");
     }
 }

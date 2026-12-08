@@ -1,5 +1,8 @@
+#[cfg(test)]
+mod frame_capture;
 pub mod i18n;
 mod sdf;
+mod startup;
 mod state;
 mod ui;
 mod updater;
@@ -49,17 +52,7 @@ fn main() -> Result<()> {
         options,
         Box::new(move |cc| {
             configure_fonts(&cc.egui_ctx);
-
-            // Mesh preview リソースを wgpu レンダラーに登録
-            if let Some(render_state) = cc.wgpu_render_state.as_ref() {
-                let resources = sdf::MeshResources::init(render_state);
-                render_state
-                    .renderer
-                    .write()
-                    .callback_resources
-                    .insert(resources);
-            }
-
+            register_mesh_resources(cc);
             let render_state = cc.wgpu_render_state.clone();
             Ok(Box::new(App::new(data_dir, render_state, identity)))
         }),
@@ -67,6 +60,18 @@ fn main() -> Result<()> {
     .map_err(|e| anyhow::anyhow!("{e}"))?;
 
     Ok(())
+}
+
+/// Mesh preview リソースを wgpu レンダラーに登録
+fn register_mesh_resources(cc: &eframe::CreationContext<'_>) {
+    if let Some(render_state) = cc.wgpu_render_state.as_ref() {
+        let resources = sdf::MeshResources::init(render_state);
+        render_state
+            .renderer
+            .write()
+            .callback_resources
+            .insert(resources);
+    }
 }
 
 fn configure_fonts(ctx: &egui::Context) {
@@ -121,8 +126,23 @@ impl App {
         render_state: Option<egui_wgpu::RenderState>,
         identity: text_to_print_network::identity::Identity,
     ) -> Self {
-        let state = AppState::new(data_dir);
-        let update_checker = updater::UpdateChecker::start(&state.runtime);
+        Self::with_startup(data_dir, render_state, identity, startup::Startup::SHIPPED)
+    }
+
+    /// [`Self::new`] is the shipped app; the other [`startup::Startup`] value
+    /// exists in test builds only
+    fn with_startup(
+        data_dir: std::path::PathBuf,
+        render_state: Option<egui_wgpu::RenderState>,
+        identity: text_to_print_network::identity::Identity,
+        startup: startup::Startup,
+    ) -> Self {
+        let state = AppState::with_startup(data_dir, startup);
+        let update_checker = if startup.update_check() {
+            updater::UpdateChecker::start(&state.runtime)
+        } else {
+            updater::UpdateChecker::idle()
+        };
         let lang = resolve_lang(&state.lang_pref);
         Self {
             state,

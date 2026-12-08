@@ -89,4 +89,6 @@ glam = "0.29"
 
 [dev-dependencies]
 tempfile = "3"
+# frame capture of the real App (scripts/frame_capture.sh): fixed size, fixed frames, offscreen wgpu
+egui_kittest = { version = "0.37", features = ["eframe", "wgpu"] }
 pollster = "0.4"
