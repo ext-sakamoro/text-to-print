@@ -2815,6 +2815,12 @@ pub(crate) fn withdraw_share_consent(
 
 impl AppState {
     pub fn new(data_dir: PathBuf) -> Self {
+        Self::with_startup(data_dir, crate::startup::Startup::SHIPPED)
+    }
+
+    /// `startup.model_download()` false leaves a missing model missing (no
+    /// download, so the sidecar never starts); see [`crate::startup::Startup`]
+    pub(crate) fn with_startup(data_dir: PathBuf, startup: crate::startup::Startup) -> Self {
         let db_path = data_dir.join("text-to-print.db");
         let db = Database::open(&db_path).expect("failed to open database");
 
@@ -2889,7 +2895,7 @@ impl AppState {
                 status: initial_status,
             });
 
-        if !model_ready {
+        if !model_ready && startup.model_download() {
             let md = models_dir.clone();
             runtime.spawn(async move {
                 if let Err(e) =

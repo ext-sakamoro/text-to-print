@@ -36,6 +36,13 @@ impl UpdateChecker {
         Self { result: None, rx }
     }
 
+    /// No check: [`Self::poll`] never yields a result (only reached through
+    /// [`crate::startup::Startup::CAPTURE`], which test builds alone have)
+    pub fn idle() -> Self {
+        let (_tx, rx) = mpsc::channel();
+        Self { result: None, rx }
+    }
+
     pub fn poll(&mut self) {
         if let Ok(info) = self.rx.try_recv() {
             self.result = Some(info);
