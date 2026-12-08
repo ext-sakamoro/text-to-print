@@ -124,6 +124,7 @@
 - CI: 新しい workflow `template-gates.yml` が 2 つの全件試験 (`strings_are_unchanged_for_every_template` / `every_template_is_one_piece`) を release で走らせる (Linux、`crates/core/**` / `Cargo.lock` / `Cargo.toml` / workflow 自身を変えた push だけ、`.github/paths/template-gates.txt` と `scripts/changed_paths.py`) 各試験がちょうど 1 件走って通ったことを数え、0 件は失敗 `scripts/preflight.sh` (`--quick` でない時) も同じ 2 件を数えて走らせる
 
 ### Security
+- accesskit_unix を 0.24.1 から 0.24.2 へ (accesskit_atspi_common 0.21.2 / accesskit_consumer 0.39.3 が伴う) zvariant / zbus_names / zvariant_derive の期限付き保留 (2026-12-18) は解除の条件を accesskit_unix 0.24.2 より新しい版に進めた (0.24.2 も zbus 5.19 を引き、どの版の zvariant 5.15.1 / zbus_names 4.3.5 も修正版が無い)
 - pin-project-lite を 0.2.17 から 0.2.19 へ、sha2 を 0.11.2 から 0.11.3 へ (どちらも取り下げられた版、Cargo.lock 3 個、他の依存は動かしていない)
 - serde_json を 1.0.151 から 1.0.157 へ (RUSTSEC-2026-0649 / RUSTSEC-2026-0650、Cargo.lock 3 個、他の依存は動かしていない)
 - 依存の勧告の検査を repo が追跡する全 Cargo.lock に掛けた (本体、workspace 外で lock を持つ upload backend と fuzz) 各 lock の dir に deny.toml を置き、期限付きの保留がある dir は `advisory_hold_guard.py --dir` で照合してから cargo deny を走らせる 検査した lock が 0 か `git ls-files '*Cargo.lock'` の数より少なければ失敗 (security-audit.yml と preflight) upload backend の lock の chrono (RUSTSEC-2026-0543、Cloudflare の SDK crate 0.8.5 だけが引く、最新の 0.9.0 も必須) は 2026-12-02 期限の保留にした 前は upload backend と fuzz の lock をどの検査も読んでいなかった fuzz の lock には本体と同じ 2 件 (paste RUSTSEC-2024-0436 / bincode RUSTSEC-2025-0141、どちらも保守終了の通知) が出るので、本体と同じ ignore を fuzz/deny.toml に置いた deny.toml に alice-ephemeris / alice-ephemeris-os-local の licence の例外を足した
