@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+### Added — 画面を決まった frame で撮る道具 (2026-12-09)
+
+- `scripts/frame_capture.sh <dir>`: desktop app の 5 つの tab を、実物の `App` のまま画面外の wgpu で決まった大きさ (1200 x 800、2.0 倍) と決まった frame 数 (各 8 frame、0.25 s 刻み) で描いて PNG にする 2 回走らせて全 frame が byte 一致しなければ fail、frame が 0 枚でも fail 依存の更新などで 2 つの commit の画面を比べる時に使う
+- 決めて固定したもの: 言語 (en)、theme (dark)、署名の seed と profile id、data directory の path、時刻を表示しない新しい database、通信とモデルの download をしない起動 (`Startup::CAPTURE`、test の build にだけある) 一覧は script の先頭に書いた
+- 撮影には egui の試験用 crate egui_kittest (dev-dependency、app と同じ egui 0.37 / wgpu 30) を使う ALICE には画面外で frame を撮る道具がまだ無い
+- 配布する binary の起動は変えていない: `App::new` / `AppState::new` は `Startup::SHIPPED` (更新の確認とモデルの download をする) だけを使い、ほかの値は module の外から作れない 試験 `the_shipped_app_checks_for_updates_and_downloads_the_model`
+
 ### Security — alice-sign を 0.3 に上げ、公開鍵の検査を alice-sign に寄せる (2026-12-01)
 
 - alice-sign 0.3 (main 8103766) は公開鍵を読む時に、曲線上にない・正規形でない・小さい位数の bytes を拒否する `LicenseVerifier::new` の点の検査はこれに置き換え、ed25519-dalek の直接の依存を外した (lock で ed25519-dalek を使うのは alice-sign だけ)
