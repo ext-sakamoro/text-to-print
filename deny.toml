@@ -21,7 +21,6 @@ yanked = "deny"
 # 本 deny.toml と同期を保つ (両方 update する時は忘れず片側に反映)
 ignore = [
     "RUSTSEC-2024-0436",  # paste unmaintained (pyo3-macros transitive)
-    "RUSTSEC-2026-0192",  # ttf-parser unmaintained (egui transitive)
     # ALICE-* sibling transitive (.cargo/audit.toml と同期、2026-09-16)
     # 期限付きの保留 (scripts/advisory_holds.toml、scripts/advisory_hold_guard.py が版・経路・期限を照合する)
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained, via zbus 5.19 (eframe 0.37) only (accesskit on Linux); held until 2026-12-18 (accesskit_unix on zbus 6)" },

@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Security — ttf-parser を lock から外す (2026-12-09)
+
+- eframe の既定から `winit/default` だけを外し、crates/app で winit を `wayland-csd-adwaita-notitle` で指定する winit の既定の `wayland-csd-adwaita` が Linux の Wayland の窓の題名の描画に ab_glyph / ttf-parser (RUSTSEC-2026-0192、保守されていない) を引いていた 窓の飾りは残り、Wayland の題名の文字だけが出なくなる deny.toml と .cargo/audit.toml の RUSTSEC-2026-0192 の ignore を外す (Cargo.lock から ab_glyph / ab_glyph_rasterizer / owned_ttf_parser / ttf-parser が外れる、他の依存は動かしていない)
+
 ### Added — 画面を決まった frame で撮る道具 (2026-12-09)
 
 - `scripts/frame_capture.sh <dir>`: desktop app の 5 つの tab を、実物の `App` のまま画面外の wgpu で決まった大きさ (1200 x 800、2.0 倍) と決まった frame 数 (各 8 frame、0.25 s 刻み) で描いて PNG にする 2 回走らせて全 frame が byte 一致しなければ fail、frame が 0 枚でも fail 依存の更新などで 2 つの commit の画面を比べる時に使う

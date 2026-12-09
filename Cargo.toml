@@ -35,7 +35,10 @@ alice-crypto = { git = "https://github.com/ext-sakamoro/ALICE-Crypto", branch = 
 alice-browser-secure = { git = "https://github.com/ext-sakamoro/ALICE-Browser-Secure", branch = "main", version = "0.1" }
 
 # GUI
-eframe = { version = "0.37", features = ["wgpu"] }
+# eframe の既定から `winit/default` だけを外す: winit の既定の `wayland-csd-adwaita` は Linux の Wayland の窓の
+# 題名の描画に ab_glyph / ttf-parser (RUSTSEC-2026-0192) を引く 代わりに crates/app で winit を
+# `wayland-csd-adwaita-notitle` で直接指定する (窓の飾りは残り、Wayland の題名の文字だけが出なくなる)
+eframe = { version = "0.37", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "links", "system_fonts", "wayland", "web_screen_reader", "wgpu", "x11"] }
 egui = "0.37"
 
 # async

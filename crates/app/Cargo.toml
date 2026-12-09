@@ -59,6 +59,8 @@ text-to-print-core = { workspace = true }
 text-to-print-llm = { workspace = true }
 text-to-print-network = { workspace = true }
 eframe = { workspace = true }
+# code からは使わない: eframe の winit に Wayland の題名の文字を描かない飾りを選ばせるためだけに置く (workspace の eframe の注)
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen", "wayland-csd-adwaita-notitle"] }
 egui = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -86,6 +88,10 @@ egui-wgpu = "0.37"
 bytemuck = { version = "1", features = ["derive"] }
 glam = "0.29"
 
+
+[package.metadata.cargo-machete]
+# winit は eframe の winit の features を選ぶためだけの依存 (code から use しない)
+ignored = ["winit"]
 
 [dev-dependencies]
 tempfile = "3"
