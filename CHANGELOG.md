@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Security — 保留の検査器を lockfile ごとの版へ (2026-12-10)
+
+- 共有の `scripts/advisory_hold_guard.py` と試験を ALICE-Law 616619e の版にした 保留に `lock` (root 以外の追跡している Cargo.lock) を書くとその lock で版・依存元・他の版を照合し、`.cargo/audit.toml` に同じ lock と同じ日付を名指しする行を求める この repo の保留は変わらない (3 件)
+
 ### Security — ttf-parser を lock から外す (2026-12-09)
 
 - eframe の既定から `winit/default` だけを外し、crates/app で winit を `wayland-csd-adwaita-notitle` で指定する winit の既定の `wayland-csd-adwaita` が Linux の Wayland の窓の題名の描画に ab_glyph / ttf-parser (RUSTSEC-2026-0192、保守されていない) を引いていた 窓の飾りは残り、Wayland の題名の文字だけが出なくなる deny.toml と .cargo/audit.toml の RUSTSEC-2026-0192 の ignore を外す (Cargo.lock から ab_glyph / ab_glyph_rasterizer / owned_ttf_parser / ttf-parser が外れる、他の依存は動かしていない)
