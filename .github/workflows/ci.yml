@@ -195,6 +195,13 @@ jobs:
           set -euo pipefail
           python scripts/test_image_metadata_check.py
           python scripts/image_metadata_check.py
+      # 製品は書体は上位の書体層を通してだけ引く (alice-font を直接引かない、全製品 repo が同じ検査器を持つ)
+      - name: font-via-foundry (検査器の試験 + alice-font を引くのは上位の書体層だけ)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/test_check_face_via_foundry.py
+          python scripts/check_face_via_foundry.py
 
   check-wasm-worker:
     name: check-wasm (crates/worker)
