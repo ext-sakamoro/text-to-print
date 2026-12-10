@@ -11,7 +11,8 @@ hash にして比べる 製品 repo のすべてが同じ中身で持つ共有�
 見るもの:
 - tracked な Cargo.toml のどの依存表 ([dependencies] / [dev-dependencies] / [build-dependencies] /
   [target.*.dependencies] / [workspace.dependencies]、`[dependencies.<name>]` の形も) にも alice-font が無いこと
-  (`x = { package = "alice-font", ... }` の改名も数える、`#` の注記は読まない)
+  (`x = { package = "alice-font", ... }` の改名、`alice-font.workspace = true` の dotted key、引用符付きの key も
+  数える TOML として読む (tomllib) ので `#` の注記は読まず、読めない Cargo.toml / Cargo.lock は問題として数える)
 - tracked な Cargo.lock で alice-font に依存する package が Foundry の crate だけであること
   (lock に alice-font があるのに Foundry の crate が無い、も常に fail)
 
@@ -29,9 +30,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,63 +41,56 @@ FONT = "alice-font"
 FOUNDRY_SHA = "fba407f6d616b0bb6d0720dda9c1b5385499d71e0dd1a400d754a6401213dda4"
 FOUNDRY_WORD = "Foundry の crate"
 
-DEP_TABLE = re.compile(r"^\[(?:.*\.)?(?:dependencies|dev-dependencies|build-dependencies)\]$")
-DEP_SUBTABLE = re.compile(r"^\[(?:.*\.)?(?:dependencies|dev-dependencies|build-dependencies)\.([A-Za-z0-9_-]+)\]$")
+DEP_KEYS = ("dependencies", "dev-dependencies", "build-dependencies")
 
 
 def sha(name: str) -> str:
     return hashlib.sha256(name.encode("utf-8")).hexdigest()
 
 
+def dep_tables(doc: dict) -> list[tuple[str, dict]]:
+    """(表の名前, 依存表) 最上位・[target.<cfg>.*]・[workspace.dependencies]"""
+    out = [(k, doc[k]) for k in DEP_KEYS if isinstance(doc.get(k), dict)]
+    for cfg, t in (doc.get("target") or {}).items():
+        if isinstance(t, dict):
+            out += [(f"target.{cfg}.{k}", t[k]) for k in DEP_KEYS if isinstance(t.get(k), dict)]
+    ws = doc.get("workspace")
+    if isinstance(ws, dict) and isinstance(ws.get("dependencies"), dict):
+        out.append(("workspace.dependencies", ws["dependencies"]))
+    return out
+
+
 def manifest_problems(label: str, text: str) -> list[str]:
-    """alice-font を宣言している行"""
+    """alice-font を宣言している依存 (key が alice-font か、package = "alice-font" の改名)"""
+    try:
+        doc = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        return [f"{label}: TOML として読めない ({e})"]
     out: list[str] = []
-    in_deps = False
-    for n, raw in enumerate(text.splitlines(), 1):
-        line = raw.split("#", 1)[0].strip()
-        if not line:
-            continue
-        if line.startswith("["):
-            in_deps = bool(DEP_TABLE.match(line))
-            sub = DEP_SUBTABLE.match(line)
-            if sub and sub.group(1) == FONT:
-                out.append(f"{label}:{n}: {line} ({FONT} は {FOUNDRY_WORD}を経由してだけ引く)")
-            continue
-        if in_deps:
-            key = line.split("=", 1)[0].strip().strip('"')
-            if key == FONT or re.search(r'package\s*=\s*"alice-font"', line):
-                out.append(f"{label}:{n}: {line} ({FONT} は {FOUNDRY_WORD}を経由してだけ引く)")
+    for table, deps in dep_tables(doc):
+        for key, val in deps.items():
+            if key == FONT or (isinstance(val, dict) and val.get("package") == FONT):
+                out.append(f"{label}: [{table}] {key} ({FONT} は {FOUNDRY_WORD}を経由してだけ引く)")
     return out
 
 
 def lock_packages(text: str) -> list[tuple[str, list[str]]]:
-    """[[package]] ごとの (name, dependencies の名前) dependency の `name version (source)` は name だけ"""
-    out: list[tuple[str, list[str]]] = []
-    name = None
-    deps: list[str] = []
-    in_deps = False
-    for raw in text.splitlines():
-        line = raw.strip()
-        if line == "[[package]]":
-            if name is not None:
-                out.append((name, deps))
-            name, deps, in_deps = None, [], False
-        elif line.startswith("name = "):
-            name = line.split(" = ", 1)[1].strip('"')
-        elif line == "dependencies = [":
-            in_deps = True
-        elif in_deps and line == "]":
-            in_deps = False
-        elif in_deps:
-            deps.append(line.strip('",').split(" ", 1)[0])
-    if name is not None:
-        out.append((name, deps))
-    return out
+    """[[package]] ごとの (name, dependencies の名前) dependency の `name version (source)` は name だけ
+    読めない lock は ValueError"""
+    try:
+        doc = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise ValueError(str(e)) from e
+    return [(str(p.get("name")), [str(d).split(" ", 1)[0] for d in p.get("dependencies", [])])
+            for p in doc.get("package", []) if isinstance(p, dict)]
 
 
 def lock_problems(label: str, text: str, foundry_sha: str = FOUNDRY_SHA) -> tuple[list[str], bool]:
     """(問題, この lock に Foundry の crate があるか)"""
-    pkgs = lock_packages(text)
+    try:
+        pkgs = lock_packages(text)
+    except ValueError as e:
+        return [f"{label}: TOML として読めない ({e})"], False
     has_foundry = any(sha(n) == foundry_sha for n, _ in pkgs)
     out = [
         f"{label}: {n} が {FONT} に直接依存している ({FONT} を引いてよいのは {FOUNDRY_WORD}だけ)"
@@ -172,6 +166,16 @@ def self_test() -> int:
         ("lock without foundry", [("a/Cargo.toml", ok_manifest)], [("Cargo.lock", '[[package]]\nname = "alice-font"\nversion = "0.8.0"\n')], 2, True),
         ("lock without foundry, not required", [("a/Cargo.toml", ok_manifest)], [("Cargo.lock", '[[package]]\nname = "alice-font"\nversion = "0.8.0"\n')], 1, False),
         ("no manifest", [], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("dotted workspace", [("a/Cargo.toml", "[dependencies]\nalice-font.workspace = true\n")], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("dotted git", [("a/Cargo.toml", '[dependencies]\nalice-font.git = "x"\n')], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("single-quoted key", [("a/Cargo.toml", "[dependencies]\n'alice-font' = \"0.8\"\n")], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("single-quoted package", [("a/Cargo.toml", "[dependencies]\nfont = { package = 'alice-font', git = \"x\" }\n")], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("spaced header", [("a/Cargo.toml", "[ dependencies ]\nalice-font = \"0.8\"\n")], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("quoted subtable", [("a/Cargo.toml", '[dependencies."alice-font"]\ngit = "x"\n')], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("renamed subtable", [("a/Cargo.toml", '[dependencies.font]\npackage = "alice-font"\ngit = "x"\n')], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("build dep", [("a/Cargo.toml", '[build-dependencies]\nalice-font = "0.8"\n')], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("unreadable manifest", [("a/Cargo.toml", "[dependencies\nalice-font = 1\n")], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("unreadable lock", [("a/Cargo.toml", ok_manifest)], [("Cargo.lock", "[[package]\n")], 2, True),
         ("comment only", [("a/Cargo.toml", ok_manifest + '# alice-font = "0.8"\n')], [("Cargo.lock", LOCK_OK)], 0, True),
         ("other table", [("a/Cargo.toml", '[package.metadata.x]\nalice-font = "note"\n')], [("Cargo.lock", LOCK_OK)], 0, True),
         ("no text product", [("a/Cargo.toml", no_text[0])], [("Cargo.lock", no_text[1])], 0, False),
