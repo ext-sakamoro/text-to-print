@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Added — 書体を上位の書体層からだけ引く検査 (2026-12-10)
+
+- `scripts/check_face_via_foundry.py` (+ `scripts/test_check_face_via_foundry.py`): 追跡している Cargo.toml のどの依存表にも `alice-font` が無いこと、Cargo.lock で `alice-font` に依存するのが上位の書体層の crate だけであること (その crate 名は平文で持たず SHA-256 で照合)を確かめる (読んだ Cargo.toml が 0 件なら fail) 製品 repo が同じ中身で持つ検査器で、ci.yml の wiring-guard と preflight で走らせる
+
 ### Security — ttf-parser を lock から外す (2026-12-09)
 
 - eframe の既定から `winit/default` だけを外し、crates/app で winit を `wayland-csd-adwaita-notitle` で指定する winit の既定の `wayland-csd-adwaita` が Linux の Wayland の窓の題名の描画に ab_glyph / ttf-parser (RUSTSEC-2026-0192、保守されていない) を引いていた 窓の飾りは残り、Wayland の題名の文字だけが出なくなる deny.toml と .cargo/audit.toml の RUSTSEC-2026-0192 の ignore を外す (Cargo.lock から ab_glyph / ab_glyph_rasterizer / owned_ttf_parser / ttf-parser が外れる、他の依存は動かしていない)

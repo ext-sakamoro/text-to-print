@@ -64,6 +64,10 @@ step "ci.yml / wiring-guard: image-metadata (追跡している PNG / JPEG に m
 python3 scripts/test_image_metadata_check.py
 python3 scripts/image_metadata_check.py
 
+step "ci.yml / wiring-guard: font-via-foundry (alice-font を引くのは上位の書体層だけ)"
+python3 scripts/test_check_face_via_foundry.py
+python3 scripts/check_face_via_foundry.py
+
 step "ci.yml / clippy-test-doc: no peer-to-peer layer (libp2p が無い)"
 python3 scripts/no_p2p_guard.py --self-test
 python3 scripts/no_p2p_guard.py
