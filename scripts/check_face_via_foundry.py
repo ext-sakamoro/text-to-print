@@ -197,6 +197,9 @@ def self_test() -> int:
 
 
 def main() -> int:
+    # (the messages are Japanese: a Windows runner's stdout defaults to cp1252 and would raise on them)
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--require-foundry", action="store_true", help="a Cargo.lock with the Foundry crate must exist")
@@ -204,8 +207,8 @@ def main() -> int:
     a = ap.parse_args()
     if a.self_test:
         return self_test()
-    manifests = [(str(p.relative_to(ROOT)), p.read_text(encoding="utf-8")) for p in tracked("Cargo.toml")]
-    locks = [(str(p.relative_to(ROOT)), p.read_text(encoding="utf-8")) for p in tracked("Cargo.lock")]
+    manifests = [(p.relative_to(ROOT).as_posix(), p.read_text(encoding="utf-8")) for p in tracked("Cargo.toml")]
+    locks = [(p.relative_to(ROOT).as_posix(), p.read_text(encoding="utf-8")) for p in tracked("Cargo.lock")]
     problems, with_foundry = run(manifests, locks, a.require_foundry)
     for p in problems:
         print(f"check_face_via_foundry: {p}", file=sys.stderr)

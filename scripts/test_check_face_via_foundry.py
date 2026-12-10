@@ -44,10 +44,10 @@ class Gate(unittest.TestCase):
 
     def run_gate(self, d: Path, *flags: str):
         return subprocess.run([sys.executable, str(d / "scripts" / GATE.name), *flags], cwd=d, env=ENV,
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, encoding="utf-8")
 
     def test_self_test(self):
-        p = subprocess.run([sys.executable, str(GATE), "--self-test"], capture_output=True, text=True)
+        p = subprocess.run([sys.executable, str(GATE), "--self-test"], capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
     def test_product_through_foundry_passes_required(self):
@@ -75,6 +75,14 @@ class Gate(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("Cargo.toml: [dependencies] alice-font", p.stderr)
         self.assertIn("report only: not failing", p.stdout)
+
+    def test_japanese_messages_under_a_cp1252_stdout(self):
+        # (a Windows runner's stdout is cp1252: the gate must still print its Japanese messages, on every OS's CI)
+        d = self.repo({"Cargo.toml": '[dependencies]\nalice-font = { git = "x" }\n', "Cargo.lock": LOCK_FOUNDRY})
+        p = subprocess.run([sys.executable, str(d / "scripts" / GATE.name), "--report-only"], cwd=d,
+                           env=dict(ENV, PYTHONIOENCODING="cp1252"), capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("を経由してだけ引く", p.stderr)
 
     def test_product_without_text_passes_unless_required(self):
         d = self.repo({"Cargo.toml": '[dependencies]\nserde = "1"\n', "Cargo.lock": LOCK_PLAIN})
