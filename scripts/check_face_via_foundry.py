@@ -41,7 +41,8 @@ FONT = "alice-font"
 FOUNDRY_SHA = "fba407f6d616b0bb6d0720dda9c1b5385499d71e0dd1a400d754a6401213dda4"
 FOUNDRY_WORD = "Foundry の crate"
 
-DEP_KEYS = ("dependencies", "dev-dependencies", "build-dependencies")
+# (dev_dependencies / build_dependencies: the old spellings, still accepted before edition 2024)
+DEP_KEYS = ("dependencies", "dev-dependencies", "build-dependencies", "dev_dependencies", "build_dependencies")
 
 
 def sha(name: str) -> str:
@@ -173,6 +174,8 @@ def self_test() -> int:
         ("spaced header", [("a/Cargo.toml", "[ dependencies ]\nalice-font = \"0.8\"\n")], [("Cargo.lock", LOCK_OK)], 1, True),
         ("quoted subtable", [("a/Cargo.toml", '[dependencies."alice-font"]\ngit = "x"\n')], [("Cargo.lock", LOCK_OK)], 1, True),
         ("renamed subtable", [("a/Cargo.toml", '[dependencies.font]\npackage = "alice-font"\ngit = "x"\n')], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("old dev spelling", [("a/Cargo.toml", '[dev_dependencies]\nalice-font = "0.8"\n')], [("Cargo.lock", LOCK_OK)], 1, True),
+        ("old build spelling", [("a/Cargo.toml", "[target.'cfg(unix)'.build_dependencies]\nalice-font = \"0.8\"\n")], [("Cargo.lock", LOCK_OK)], 1, True),
         ("build dep", [("a/Cargo.toml", '[build-dependencies]\nalice-font = "0.8"\n')], [("Cargo.lock", LOCK_OK)], 1, True),
         ("unreadable manifest", [("a/Cargo.toml", "[dependencies\nalice-font = 1\n")], [("Cargo.lock", LOCK_OK)], 1, True),
         ("unreadable lock", [("a/Cargo.toml", ok_manifest)], [("Cargo.lock", "[[package]\n")], 2, True),
