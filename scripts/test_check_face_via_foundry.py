@@ -67,13 +67,13 @@ class Gate(unittest.TestCase):
         d = self.repo({"Cargo.toml": '[dependencies]\nalice-font = { git = "x" }\n', "Cargo.lock": LOCK_FOUNDRY})
         p = self.run_gate(d)
         self.assertEqual(p.returncode, 1)
-        self.assertIn("Cargo.toml:2", p.stderr)
+        self.assertIn("Cargo.toml: [dependencies] alice-font", p.stderr)
 
     def test_direct_font_dep_report_only_exits_0_and_prints(self):
         d = self.repo({"Cargo.toml": '[dependencies]\nalice-font = { git = "x" }\n', "Cargo.lock": LOCK_FOUNDRY})
         p = self.run_gate(d, "--report-only")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("Cargo.toml:2", p.stderr)
+        self.assertIn("Cargo.toml: [dependencies] alice-font", p.stderr)
         self.assertIn("report only: not failing", p.stdout)
 
     def test_product_without_text_passes_unless_required(self):
@@ -101,7 +101,7 @@ class Gate(unittest.TestCase):
                        "app/Cargo.toml": '[dependencies]\nfont = { package = "alice-font", git = "x" }\n'})
         p = self.run_gate(d)
         self.assertEqual(p.returncode, 1)
-        self.assertIn("app/Cargo.toml:2", p.stderr)
+        self.assertIn("app/Cargo.toml: [dependencies] font", p.stderr)
 
 
 if __name__ == "__main__":
