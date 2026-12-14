@@ -55,7 +55,7 @@ dependencies = [
 [[package]]
 name = "alice-bamboo"
 version = "0.1.0"
-source = "git+https://github.com/ext-sakamoro/ALICE-Bamboo?branch=main#66fd56c64b8a05675dddff779b59978ba1646ca1"
+source = "git+https://github.com/ext-sakamoro/ALICE-Bamboo?branch=main#6cc2a6f7c6eb76fea9536550345f889c13a4e0da"
 dependencies = [
  "alice-det-math",
  "alice-lol",
@@ -139,16 +139,16 @@ dependencies = [
 
 [[package]]
 name = "alice-physics"
-version = "4.0.0"
-source = "git+https://github.com/ext-sakamoro/ALICE-Physics?branch=main#11a457b1f11b4f4f96470c3a1c018b87c8aa645d"
+version = "5.0.0"
+source = "git+https://github.com/ext-sakamoro/ALICE-Physics?branch=main#1f287bb38a9e46971202a90d81c8374d0342da44"
 dependencies = [
  "alice-physics-core",
 ]
 
 [[package]]
 name = "alice-physics-core"
-version = "4.0.0"
-source = "git+https://github.com/ext-sakamoro/ALICE-Physics?branch=main#11a457b1f11b4f4f96470c3a1c018b87c8aa645d"
+version = "5.0.0"
+source = "git+https://github.com/ext-sakamoro/ALICE-Physics?branch=main#1f287bb38a9e46971202a90d81c8374d0342da44"
 dependencies = [
  "alice-det-math",
  "sha2 0.10.9",

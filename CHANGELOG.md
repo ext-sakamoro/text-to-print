@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### Changed — alice-physics を 5.0.0 に上げる (2026-12-14)
+
+- Cargo.lock の alice-physics / alice-physics-core を ALICE-Physics main 1f287bb (5.0.0、4.0.0 の 11a457b から) に、Physics を要求する依存 1 つを 66fd56c から 6cc2a6f (要求 `>=4, <6` の rev) にした (fuzz/Cargo.lock も同じ) ほかの依存の rev は変えていない workspace の要求 `>=4, <6` は変えない
+- この repo が Physics を直接使うのは `warp_risk::WarpRiskCategory` だけで、`src/warp_risk.rs` は 4.0.0 と 5.0.0 で同一 `PHYSICS_SEMANTICS_ID` は `fcbe6072…` から `12b69825…` に変わるが、この repo の追跡している file にその値の固定は無い
+
 ### Security — 保留の検査器を lockfile ごとの版へ (2026-12-10)
 
 - 共有の `scripts/advisory_hold_guard.py` と試験を ALICE-Law 616619e の版にした 保留に `lock` (root 以外の追跡している Cargo.lock) を書くとその lock で版・依存元・他の版を照合し、`.cargo/audit.toml` に同じ lock と同じ日付を名指しする行を求める この repo の保留は変わらない (3 件)
